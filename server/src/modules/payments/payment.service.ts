@@ -6,30 +6,30 @@ import { env } from '../../config/env.js';
 import { classifyPaymobTransaction, createPaymobIntent, isPaymobConfigured, type PaymobTransaction } from './paymob.provider.js';
 import { HttpError } from '../../utils/httpError.js';
 
-export async function startInvoicePayment(invoiceId: string, patientId: string, ipAddress?: string) {
+export async function startInvoicePayment(clinicId: string, invoiceId: string, patientId: string, ipAddress?: string) {
   if (!isPaymobConfigured()) throw new HttpError(503, 'Online payments are not configured');
   if (!mongoose.isValidObjectId(invoiceId)) throw new HttpError(400, 'Invalid invoice identifier');
-  const invoice = await Invoice.findOne({ _id: invoiceId, patientId }).lean();
+  const invoice = await Invoice.findOne({ _id: invoiceId, clinicId, patientId }).lean();
   if (!invoice || invoice.status === 'void') throw new HttpError(404, 'Invoice not found');
   const amountCents = Math.round((invoice.total - invoice.paidAmount) * 100);
   const balance = amountCents / 100;
   if (amountCents <= 0) throw new HttpError(409, 'Invoice is already paid');
-  await PaymentAttempt.updateMany({ invoiceId, status: 'pending', createdAt: { $lte: new Date(Date.now() - 30 * 60 * 1000) } }, { $set: { status: 'expired', failureCode: 'checkout_expired' } });
-  const pendingAttempt = await PaymentAttempt.findOne({ invoiceId, status: 'pending' }).select('_id').lean();
+  await PaymentAttempt.updateMany({ clinicId, invoiceId, status: 'pending', createdAt: { $lte: new Date(Date.now() - 30 * 60 * 1000) } }, { $set: { status: 'expired', failureCode: 'checkout_expired' } });
+  const pendingAttempt = await PaymentAttempt.findOne({ clinicId, invoiceId, status: 'pending' }).select('_id').lean();
   if (pendingAttempt) throw new HttpError(409, 'A checkout session is already active for this invoice. Please finish it or try again later.');
   const user = await User.findById(patientId).select('fullName email phone').lean();
   if (!user?.phone) throw new HttpError(400, 'Add a phone number to your profile before paying online');
   const normalizedPhone = user.phone.replace(/[\s()-]/g, '').replace(/^0/, '+20').replace(/^20/, '+20');
   if (!/^\+[1-9]\d{7,14}$/.test(normalizedPhone)) throw new HttpError(400, 'Your profile phone number must include a valid international country code');
   const reference = `CP-${new mongoose.Types.ObjectId().toString()}`;
-  const attempt = await PaymentAttempt.create({ invoiceId, patientId, provider: 'paymob', amount: balance, currency: 'EGP', merchantReference: reference });
+  const attempt = await PaymentAttempt.create({ clinicId, invoiceId, patientId, provider: 'paymob', amount: balance, currency: 'EGP', merchantReference: reference });
   try {
     const names = user.fullName.trim().split(/\s+/);
     const intent = await createPaymobIntent({ amountCents, reference, description: `Carepoint invoice ${invoice.invoiceNumber}`, email: user.email, phone: normalizedPhone, firstName: names[0] || 'Patient', lastName: names.slice(1).join(' ') || 'Account' });
     attempt.providerIntentionId = intent.intentionId;
     attempt.providerOrderId = intent.orderId;
     await attempt.save();
-    await AuditLog.create({ actorId: patientId, action: 'payment_checkout_created', resource: 'payment_attempt', resourceId: String(attempt._id), patientId, ipAddress });
+    await AuditLog.create({ clinicId, actorId: patientId, action: 'payment_checkout_created', resource: 'payment_attempt', resourceId: String(attempt._id), patientId, ipAddress });
     return { paymentId: String(attempt._id), checkoutUrl: intent.checkoutUrl, amount: balance, currency: 'EGP' };
   } catch (error) {
     attempt.status = 'failed';
@@ -71,7 +71,7 @@ export async function processPaymobTransaction(transaction: PaymobTransaction) {
         throw new HttpError(409, 'Payment attempt is no longer payable');
       }
       const invoice = await Invoice.findOneAndUpdate(
-        { _id: attempt.invoiceId, patientId: attempt.patientId, status: { $in: ['unpaid', 'partial'] }, $expr: { $lte: [{ $add: ['$paidAmount', attempt.amount] }, '$total'] } },
+        { _id: attempt.invoiceId, clinicId: attempt.clinicId, patientId: attempt.patientId, status: { $in: ['unpaid', 'partial'] }, $expr: { $lte: [{ $add: ['$paidAmount', attempt.amount] }, '$total'] } },
         [
           { $set: { paidAmount: { $add: ['$paidAmount', attempt.amount] }, payments: { $concatArrays: ['$payments', [{ $literal: { amount: attempt.amount, method: 'card', reference: String(transaction.id), receivedBy: attempt.patientId, paidAt: new Date() } }]] } } },
           { $set: { status: { $cond: [{ $gte: ['$paidAmount', '$total'] }, 'paid', 'partial'] } } },
@@ -79,7 +79,7 @@ export async function processPaymobTransaction(transaction: PaymobTransaction) {
         { new: true, session },
       );
       if (!invoice) throw new HttpError(409, 'Invoice balance changed before payment confirmation');
-      await AuditLog.create([{ actorId: attempt.patientId, action: 'online_payment_confirmed', resource: 'invoice', resourceId: String(invoice._id), patientId: attempt.patientId, details: { paymentAttemptId: String(attempt._id), providerTransactionId: String(transaction.id), amount: attempt.amount } }], { session });
+      await AuditLog.create([{ clinicId: attempt.clinicId, actorId: attempt.patientId, action: 'online_payment_confirmed', resource: 'invoice', resourceId: String(invoice._id), patientId: attempt.patientId, details: { paymentAttemptId: String(attempt._id), providerTransactionId: String(transaction.id), amount: attempt.amount } }], { session });
     });
   } finally {
     await session.endSession();

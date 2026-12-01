@@ -68,7 +68,7 @@ authRouter.post('/logout', authenticate, asyncHandler(async (req, res) => {
 
 authRouter.get('/me', authenticate, asyncHandler(async (req, res) => {
   const user = await User.findById(req.auth!.userId).select('fullName email phone role preferredLanguage createdAt');
-  res.json({ data: user });
+  res.json({ data: { ...user?.toObject(), memberships: await authService.membershipsOf(req.auth!.userId) } });
 }));
 
 

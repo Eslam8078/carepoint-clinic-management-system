@@ -88,7 +88,7 @@ export async function createPaymobIntent(input: {
   return {
     intentionId: String(data.id),
     orderId: String(data.intention_order_id),
-    checkoutUrl: `${PAYMOB_ORIGIN}/unifiedcheckout/?publicKey=${encodeURIComponent(env.PAYMOB_PUBLIC_KEY)}&clientSecret=${encodeURIComponent(data.client_secret)}`,
+    checkoutUrl: `${PAYMOB_ORIGIN}/unifiedcheckout/?publicKey=${encodeURIComponent(env.PAYMOB_PUBLIC_KEY ?? '')}&clientSecret=${encodeURIComponent(data.client_secret)}`,
   };
 }
 

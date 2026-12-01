@@ -18,6 +18,7 @@ import { scheduleRouter } from './modules/schedules/schedule.routes.js';
 import { notificationRouter } from './modules/notifications/notification.routes.js';
 import { clinicalRouter } from './modules/clinical/clinical.routes.js';
 import { paymentRouter, paymentWebhookRouter } from './modules/payments/payment.routes.js';
+import { clinicRouter, platformRouter } from './modules/tenancy/tenancy.routes.js';
 import { requestContext } from './middleware/request-context.js';
 
 export const app = express();
@@ -37,6 +38,8 @@ app.get('/api/v1/health/ready', (_req, res) => {
   const ready = mongoose.connection.readyState === 1;
   res.status(ready ? 200 : 503).json({ data: { status: ready ? 'ready' : 'not_ready', database: ready ? 'connected' : 'disconnected', timestamp: new Date().toISOString() } });
 });
+app.use('/api/v1/clinics', clinicRouter);
+app.use('/api/v1/platform', platformRouter);
 app.use('/api/v1/specialties', specialtyRouter);
 app.use('/api/v1/admin/manage', managementRouter);
 app.use('/api/v1/schedules', scheduleRouter);

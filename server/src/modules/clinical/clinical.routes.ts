@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import mongoose from 'mongoose';
-import { authenticate, authorize } from '../../middleware/authenticate.js';
+import { authenticate, requireTenant, authorize, clinicIdOf } from '../../middleware/authenticate.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { HttpError } from '../../utils/httpError.js';
 import { Appointment } from '../appointments/appointment.model.js';
@@ -10,7 +10,7 @@ import { MedicalRecord, Prescription, Invoice, LabOrder, AuditLog, DoctorReview 
 import { canLabOrderTransition, requiresLabResultSummary, type LabOrderStatus } from './clinical-workflow.js';
 
 export const clinicalRouter = Router();
-clinicalRouter.use(authenticate);
+clinicalRouter.use(authenticate, requireTenant);
 
 const money = z.number().finite().min(0).max(10000000).refine((value) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-7, 'Amount must have at most two decimal places');
 const toCents = (value: number) => Math.round(value * 100);
@@ -30,17 +30,17 @@ async function currentDoctor(userId: string) {
   return doctor;
 }
 
-async function writeAudit(actorId: string, action: string, resource: string, resourceId: string, patientId?: string, details?: unknown, ipAddress?: string) {
-  await AuditLog.create({ actorId, action, resource, resourceId, patientId, details, ipAddress });
+async function writeAudit(clinicId: unknown, actorId: string, action: string, resource: string, resourceId: string, patientId?: string, details?: unknown, ipAddress?: string) {
+  await AuditLog.create({ clinicId, actorId, action, resource, resourceId, patientId, details, ipAddress });
 }
 
 clinicalRouter.get('/records', asyncHandler(async (req, res) => {
-  const filter: Record<string, unknown> = {};
+  const filter: Record<string, unknown> = { clinicId: clinicIdOf(req) };
   if (req.auth!.role === 'patient') filter.patientId = req.auth!.userId;
   if (req.auth!.role === 'doctor') filter.doctorId = (await currentDoctor(req.auth!.userId))._id;
   if (typeof req.query.patientId === 'string' && req.auth!.role === 'admin') filter.patientId = req.query.patientId;
   const records = await MedicalRecord.find(filter).populate('patientId', 'fullName email').populate({ path: 'doctorId', populate: { path: 'userId', select: 'fullName' } }).sort({ createdAt: -1 }).limit(100).lean();
-  await writeAudit(req.auth!.userId, 'list', 'medical_record', 'collection', req.auth!.role === 'patient' ? req.auth!.userId : undefined, { count: records.length }, req.ip);
+  await writeAudit(clinicIdOf(req), req.auth!.userId, 'list', 'medical_record', 'collection', req.auth!.role === 'patient' ? req.auth!.userId : undefined, { count: records.length }, req.ip);
   res.json({ data: records });
 }));
 
@@ -51,10 +51,11 @@ clinicalRouter.post('/records', authorize('doctor'), asyncHandler(async (req, re
   try {
     let record: unknown;
     await session.withTransaction(async () => {
-      const appointment = await Appointment.findOne({ _id: input.appointmentId, doctorId: doctor._id, status: 'completed' }).select('patientId').session(session).lean();
+      const appointment = await Appointment.findOne({ _id: input.appointmentId, clinicId: clinicIdOf(req), doctorId: doctor._id, status: 'completed' }).select('patientId').session(session).lean();
       if (!appointment) throw new HttpError(403, 'A completed appointment with this patient is required');
-      const [created] = await MedicalRecord.create([{ ...input, doctorId: doctor._id, patientId: appointment.patientId }], { session });
+      const [created] = await MedicalRecord.create([{ ...input, clinicId: clinicIdOf(req), doctorId: doctor._id, patientId: appointment.patientId }], { session });
       await AuditLog.create([{
+        clinicId: clinicIdOf(req),
         actorId: req.auth!.userId,
         action: 'create',
         resource: 'medical_record',
@@ -72,12 +73,12 @@ clinicalRouter.post('/records', authorize('doctor'), asyncHandler(async (req, re
 
 clinicalRouter.get('/records/:id', asyncHandler(async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(400, 'Invalid record identifier');
-  const filter: Record<string, unknown> = { _id: req.params.id };
+  const filter: Record<string, unknown> = { _id: req.params.id, clinicId: clinicIdOf(req) };
   if (req.auth!.role === 'patient') filter.patientId = req.auth!.userId;
   if (req.auth!.role === 'doctor') filter.doctorId = (await currentDoctor(req.auth!.userId))._id;
   const record = await MedicalRecord.findOne(filter).populate('patientId', 'fullName email').populate({ path: 'doctorId', populate: { path: 'userId', select: 'fullName' } }).lean();
   if (!record) throw new HttpError(404, 'Medical record not found');
-  await writeAudit(req.auth!.userId, 'read', 'medical_record', String(record._id), String(record.patientId), undefined, req.ip);
+  await writeAudit(clinicIdOf(req), req.auth!.userId, 'read', 'medical_record', String(record._id), String(record.patientId), undefined, req.ip);
   res.json({ data: record });
 }));
 
@@ -88,10 +89,11 @@ clinicalRouter.post('/prescriptions', authorize('doctor'), asyncHandler(async (r
   try {
     let prescription: unknown;
     await session.withTransaction(async () => {
-      const record = await MedicalRecord.findOne({ _id: input.medicalRecordId, doctorId: doctor._id }).select('patientId').session(session).lean();
+      const record = await MedicalRecord.findOne({ _id: input.medicalRecordId, clinicId: clinicIdOf(req), doctorId: doctor._id }).select('patientId').session(session).lean();
       if (!record) throw new HttpError(404, 'Medical record not found');
-      const [created] = await Prescription.create([{ ...input, doctorId: doctor._id, patientId: record.patientId }], { session });
+      const [created] = await Prescription.create([{ ...input, clinicId: clinicIdOf(req), doctorId: doctor._id, patientId: record.patientId }], { session });
       await AuditLog.create([{
+        clinicId: clinicIdOf(req),
         actorId: req.auth!.userId,
         action: 'create',
         resource: 'prescription',
@@ -108,11 +110,11 @@ clinicalRouter.post('/prescriptions', authorize('doctor'), asyncHandler(async (r
 }));
 
 clinicalRouter.get('/prescriptions', asyncHandler(async (req, res) => {
-  const filter: Record<string, unknown> = {};
+  const filter: Record<string, unknown> = { clinicId: clinicIdOf(req) };
   if (req.auth!.role === 'patient') filter.patientId = req.auth!.userId;
   if (req.auth!.role === 'doctor') filter.doctorId = (await currentDoctor(req.auth!.userId))._id;
   const prescriptions = await Prescription.find(filter).populate('patientId', 'fullName').sort({ createdAt: -1 }).limit(100).lean();
-  await writeAudit(req.auth!.userId, 'list', 'prescription', 'collection', req.auth!.role === 'patient' ? req.auth!.userId : undefined, { count: prescriptions.length }, req.ip);
+  await writeAudit(clinicIdOf(req), req.auth!.userId, 'list', 'prescription', 'collection', req.auth!.role === 'patient' ? req.auth!.userId : undefined, { count: prescriptions.length }, req.ip);
   res.json({ data: prescriptions });
 }));
 
@@ -123,10 +125,11 @@ clinicalRouter.post('/lab-orders', authorize('doctor'), asyncHandler(async (req,
   try {
     let order: unknown;
     await session.withTransaction(async () => {
-      const record = await MedicalRecord.findOne({ _id: input.medicalRecordId, doctorId: doctor._id }).select('patientId').session(session).lean();
+      const record = await MedicalRecord.findOne({ _id: input.medicalRecordId, clinicId: clinicIdOf(req), doctorId: doctor._id }).select('patientId').session(session).lean();
       if (!record) throw new HttpError(404, 'Medical record not found');
-      const [created] = await LabOrder.create([{ ...input, doctorId: doctor._id, patientId: record.patientId }], { session });
+      const [created] = await LabOrder.create([{ ...input, clinicId: clinicIdOf(req), doctorId: doctor._id, patientId: record.patientId }], { session });
       await AuditLog.create([{
+        clinicId: clinicIdOf(req),
         actorId: req.auth!.userId,
         action: 'create',
         resource: 'lab_order',
@@ -143,11 +146,11 @@ clinicalRouter.post('/lab-orders', authorize('doctor'), asyncHandler(async (req,
 }));
 
 clinicalRouter.get('/lab-orders', asyncHandler(async (req, res) => {
-  const filter: Record<string, unknown> = {};
+  const filter: Record<string, unknown> = { clinicId: clinicIdOf(req) };
   if (req.auth!.role === 'patient') filter.patientId = req.auth!.userId;
   if (req.auth!.role === 'doctor') filter.doctorId = (await currentDoctor(req.auth!.userId))._id;
   const labOrders = await LabOrder.find(filter).select('-resultFileUrl').sort({ createdAt: -1 }).limit(100).lean();
-  await writeAudit(req.auth!.userId, 'list', 'lab_order', 'collection', req.auth!.role === 'patient' ? req.auth!.userId : undefined, { count: labOrders.length }, req.ip);
+  await writeAudit(clinicIdOf(req), req.auth!.userId, 'list', 'lab_order', 'collection', req.auth!.role === 'patient' ? req.auth!.userId : undefined, { count: labOrders.length }, req.ip);
   res.json({ data: labOrders });
 }));
 
@@ -156,7 +159,7 @@ clinicalRouter.patch('/lab-orders/:id/result', authorize('doctor', 'admin'), asy
     status: z.enum(['sample_collected', 'processing', 'completed']),
     resultSummary: z.string().trim().max(3000).optional(),
   }).strict().parse(req.body);
-  const filter: Record<string, unknown> = { _id: req.params.id };
+  const filter: Record<string, unknown> = { _id: req.params.id, clinicId: clinicIdOf(req) };
   if (req.auth!.role === 'doctor') filter.doctorId = (await currentDoctor(req.auth!.userId))._id;
   if (!requiresLabResultSummary(input.status, input.resultSummary)) {
     throw new HttpError(400, 'A result summary is required to complete a laboratory order');
@@ -180,6 +183,7 @@ clinicalRouter.patch('/lab-orders/:id/result', authorize('doctor', 'admin'), asy
       ).select('-resultFileUrl');
       if (!updated) throw new HttpError(409, 'Laboratory order status changed. Refresh and try again.');
       await AuditLog.create([{
+        clinicId: clinicIdOf(req),
         actorId: req.auth!.userId,
         action: 'update_result',
         resource: 'lab_order',
@@ -216,9 +220,10 @@ clinicalRouter.post('/invoices', authorize('admin'), asyncHandler(async (req, re
   try {
     let invoice: unknown;
     await session.withTransaction(async () => {
-      const appointment = await Appointment.findOne({ _id: input.appointmentId, status: 'completed' }).select('patientId').session(session).lean();
+      const appointment = await Appointment.findOne({ _id: input.appointmentId, clinicId: clinicIdOf(req), status: 'completed' }).select('patientId').session(session).lean();
       if (!appointment) throw new HttpError(404, 'Completed appointment not found');
       const [created] = await Invoice.create([{
+        clinicId: clinicIdOf(req),
         appointmentId: input.appointmentId,
         items: input.items,
         patientId: appointment.patientId,
@@ -228,6 +233,7 @@ clinicalRouter.post('/invoices', authorize('admin'), asyncHandler(async (req, re
         total,
       }], { session });
       await AuditLog.create([{
+        clinicId: clinicIdOf(req),
         actorId: req.auth!.userId,
         action: 'create',
         resource: 'invoice',
@@ -244,9 +250,10 @@ clinicalRouter.post('/invoices', authorize('admin'), asyncHandler(async (req, re
 }));
 
 clinicalRouter.get('/invoices', asyncHandler(async (req, res) => {
-  const filter = req.auth!.role === 'patient' ? { patientId: req.auth!.userId } : req.auth!.role === 'doctor' ? { _id: { $exists: false } } : {};
+  const clinicId = clinicIdOf(req);
+  const filter = req.auth!.role === 'patient' ? { clinicId, patientId: req.auth!.userId } : req.auth!.role === 'doctor' ? { _id: { $exists: false } } : { clinicId };
   const invoices = await Invoice.find(filter).sort({ createdAt: -1 }).limit(100).lean();
-  await writeAudit(req.auth!.userId, 'list', 'invoice', 'collection', req.auth!.role === 'patient' ? req.auth!.userId : undefined, { count: invoices.length }, req.ip);
+  await writeAudit(clinicIdOf(req), req.auth!.userId, 'list', 'invoice', 'collection', req.auth!.role === 'patient' ? req.auth!.userId : undefined, { count: invoices.length }, req.ip);
   res.json({ data: invoices });
 }));
 
@@ -262,7 +269,7 @@ clinicalRouter.post('/invoices/:id/payments', authorize('admin'), asyncHandler(a
     let invoice: unknown;
     await session.withTransaction(async () => {
       const updated = await Invoice.findOneAndUpdate(
-        { _id: req.params.id, status: { $in: ['unpaid', 'partial'] }, $expr: { $lte: [{ $add: ['$paidAmount', input.amount] }, '$total'] } },
+        { _id: req.params.id, clinicId: clinicIdOf(req), status: { $in: ['unpaid', 'partial'] }, $expr: { $lte: [{ $add: ['$paidAmount', input.amount] }, '$total'] } },
         [
           { $set: { paidAmount: { $add: ['$paidAmount', input.amount] }, payments: { $concatArrays: ['$payments', [{ $literal: payment }]] } } },
           { $set: { status: { $cond: [{ $gte: ['$paidAmount', '$total'] }, 'paid', 'partial'] } } },
@@ -271,6 +278,7 @@ clinicalRouter.post('/invoices/:id/payments', authorize('admin'), asyncHandler(a
       );
       if (!updated) throw new HttpError(409, 'Invoice is unavailable or payment exceeds the outstanding balance');
       await AuditLog.create([{
+        clinicId: clinicIdOf(req),
         actorId: req.auth!.userId,
         action: 'record_payment',
         resource: 'invoice',
@@ -295,10 +303,11 @@ clinicalRouter.post('/reviews', authorize('patient'), asyncHandler(async (req, r
   try {
     let review: unknown;
     await session.withTransaction(async () => {
-      const appointment = await Appointment.findOne({ _id: input.appointmentId, patientId: req.auth!.userId, status: 'completed' }).select('doctorId patientId').session(session).lean();
+      const appointment = await Appointment.findOne({ _id: input.appointmentId, clinicId: clinicIdOf(req), patientId: req.auth!.userId, status: 'completed' }).select('doctorId patientId').session(session).lean();
       if (!appointment) throw new HttpError(400, 'A completed appointment is required to review a doctor');
-      const [created] = await DoctorReview.create([{ ...input, patientId: appointment.patientId, doctorId: appointment.doctorId }], { session });
+      const [created] = await DoctorReview.create([{ ...input, clinicId: clinicIdOf(req), patientId: appointment.patientId, doctorId: appointment.doctorId }], { session });
       await AuditLog.create([{
+        clinicId: clinicIdOf(req),
         actorId: req.auth!.userId,
         action: 'create',
         resource: 'doctor_review',
@@ -315,12 +324,12 @@ clinicalRouter.post('/reviews', authorize('patient'), asyncHandler(async (req, r
 }));
 
 clinicalRouter.get('/reviews', asyncHandler(async (req, res) => {
-  const filter: Record<string, unknown> = {};
+  const filter: Record<string, unknown> = { clinicId: clinicIdOf(req) };
   if (req.auth!.role === 'patient') filter.patientId = req.auth!.userId;
   if (req.auth!.role === 'doctor') filter.doctorId = (await currentDoctor(req.auth!.userId))._id;
   if (req.auth!.role === 'doctor') filter.status = 'approved';
   const reviews = await DoctorReview.find(filter).populate('patientId', 'fullName').populate({ path: 'doctorId', populate: { path: 'userId', select: 'fullName' } }).sort({ createdAt: -1 }).limit(100).lean();
-  await writeAudit(req.auth!.userId, 'list', 'doctor_review', 'collection', req.auth!.role === 'patient' ? req.auth!.userId : undefined, { count: reviews.length }, req.ip);
+  await writeAudit(clinicIdOf(req), req.auth!.userId, 'list', 'doctor_review', 'collection', req.auth!.role === 'patient' ? req.auth!.userId : undefined, { count: reviews.length }, req.ip);
   res.json({ data: reviews });
 }));
 
@@ -331,13 +340,14 @@ clinicalRouter.patch('/reviews/:id/moderation', authorize('admin'), asyncHandler
   try {
     let review: unknown;
     await session.withTransaction(async () => {
-      const updated = await DoctorReview.findByIdAndUpdate(
-        req.params.id,
+      const updated = await DoctorReview.findOneAndUpdate(
+        { _id: req.params.id, clinicId: clinicIdOf(req) },
         { $set: { status: input.status, moderatedBy: req.auth!.userId, moderatedAt: new Date() } },
         { new: true, runValidators: true, session },
       );
       if (!updated) throw new HttpError(404, 'Review not found');
       await AuditLog.create([{
+        clinicId: clinicIdOf(req),
         actorId: req.auth!.userId,
         action: `review_${input.status}`,
         resource: 'doctor_review',
@@ -356,6 +366,6 @@ clinicalRouter.patch('/reviews/:id/moderation', authorize('admin'), asyncHandler
 clinicalRouter.get('/audit-logs', authorize('admin'), asyncHandler(async (req, res) => {
   const page = Math.max(1, Number(req.query.page) || 1);
   const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 30));
-  const [data, total] = await Promise.all([AuditLog.find().populate('actorId', 'fullName email').populate('patientId', 'fullName').sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(), AuditLog.countDocuments()]);
+  const [data, total] = await Promise.all([AuditLog.find({ clinicId: clinicIdOf(req) }).populate('actorId', 'fullName email').populate('patientId', 'fullName').sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(), AuditLog.countDocuments({ clinicId: clinicIdOf(req) })]);
   res.json({ data, meta: { page, limit, total, pages: Math.ceil(total / limit) } });
 }));

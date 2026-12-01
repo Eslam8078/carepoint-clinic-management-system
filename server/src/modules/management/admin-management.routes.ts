@@ -2,7 +2,9 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
 import { z } from 'zod';
-import { authenticate, authorize } from '../../middleware/authenticate.js';
+import { authenticate, requireTenant, authorize, clinicIdOf } from '../../middleware/authenticate.js';
+import { Clinic, ClinicBranch, ClinicMembership } from '../tenancy/tenancy.models.js';
+import { isValidTimeZone } from '../../utils/timezone.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { HttpError } from '../../utils/httpError.js';
 import { User } from '../users/user.model.js';
@@ -16,7 +18,7 @@ import { notifyAppointmentParties } from '../notifications/notification.service.
 import { AuditLog } from '../clinical/clinical.models.js';
 
 export const managementRouter = Router();
-managementRouter.use(authenticate, authorize('admin'));
+managementRouter.use(authenticate, requireTenant, authorize('admin'));
 
 function escapeRegex(value: string) { return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
 
@@ -29,45 +31,39 @@ const doctorCreateSchema = z.object({
 const specialtySchema = z.object({ name: z.string().trim().min(2).max(100), description: z.string().trim().max(1000).optional(), isActive: z.boolean().optional() });
 
 managementRouter.get('/patients', asyncHandler(async (req, res) => {
-  const q = pageQuery.parse(req.query); const filter: Record<string, unknown> = { role: 'patient' };
+  const q = pageQuery.parse(req.query);
+  const clinicId = clinicIdOf(req);
+  const memberIds = await ClinicMembership.find({ clinicId, role: 'patient' }).distinct('userId');
+  const filter: Record<string, unknown> = { _id: { $in: memberIds } };
   if (q.search) filter.$or = [{ fullName: { $regex: escapeRegex(q.search), $options: 'i' } }, { email: { $regex: escapeRegex(q.search), $options: 'i' } }, { phone: { $regex: escapeRegex(q.search), $options: 'i' } }];
   const [data, total] = await Promise.all([User.find(filter).select('fullName email phone isActive preferredLanguage createdAt').sort({ createdAt: -1 }).skip((q.page - 1) * q.limit).limit(q.limit).lean(), User.countDocuments(filter)]);
   res.json({ data, meta: { page: q.page, limit: q.limit, total, pages: Math.ceil(total / q.limit) } });
 }));
+/** Clinic admins suspend/reactivate a patient's MEMBERSHIP in their own clinic; they cannot disable the global account. */
 managementRouter.patch('/patients/:id/status', asyncHandler(async (req, res) => {
   const input = z.object({ isActive: z.boolean() }).strict().parse(req.body);
+  const clinicId = clinicIdOf(req);
+  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(400, 'Invalid patient identifier');
   const session = await mongoose.startSession();
   try {
-    let patient: { _id: mongoose.Types.ObjectId; fullName: string; email: string; isActive: boolean } | null = null;
+    let patient: unknown = null;
     await session.withTransaction(async () => {
-      const user = await User.findOne({ _id: req.params.id, role: 'patient' }).session(session);
-      if (!user) throw new HttpError(404, 'Patient not found');
-      if (user.isActive !== input.isActive) {
-        user.isActive = input.isActive;
-        user.tokenVersion = (user.tokenVersion ?? 0) + 1;
-        await user.save({ session });
-        await AuditLog.create([{
-          actorId: req.auth!.userId,
-          action: input.isActive ? 'patient_account_activated' : 'patient_account_deactivated',
-          resource: 'user_account',
-          resourceId: String(user._id),
-          patientId: user._id,
-          details: { isActive: input.isActive },
-          ipAddress: req.ip,
-        }], { session });
-      }
-      patient = { _id: user._id, fullName: user.fullName, email: user.email, isActive: user.isActive };
+      const membership = await ClinicMembership.findOneAndUpdate({ userId: req.params.id, clinicId, role: 'patient' }, { $set: { status: input.isActive ? 'active' : 'suspended' } }, { new: true, session });
+      if (!membership) throw new HttpError(404, 'Patient not found');
+      await AuditLog.create([{ clinicId, actorId: req.auth!.userId, action: input.isActive ? 'patient_membership_activated' : 'patient_membership_suspended', resource: 'clinic_membership', resourceId: String(membership._id), patientId: membership.userId, details: { isActive: input.isActive }, ipAddress: req.ip }], { session });
+      patient = { _id: membership.userId, isActive: input.isActive };
     });
     res.json({ data: patient });
-  } finally {
-    await session.endSession();
-  }
+  } finally { await session.endSession(); }
 }));
 
 managementRouter.get('/doctors', asyncHandler(async (req, res) => {
-  const q = pageQuery.parse(req.query); const filter: Record<string, unknown> = {};
+  const q = pageQuery.parse(req.query);
+  const clinicId = clinicIdOf(req);
+  const memberIds = await ClinicMembership.find({ clinicId, role: 'doctor' }).distinct('userId');
+  const filter: Record<string, unknown> = { userId: { $in: memberIds } };
   if (q.search) {
-    const matchingUsers = await User.find({ role: 'doctor', $or: [{ fullName: { $regex: escapeRegex(q.search), $options: 'i' } }, { email: { $regex: escapeRegex(q.search), $options: 'i' } }] }).distinct('_id');
+    const matchingUsers = await User.find({ _id: { $in: memberIds }, $or: [{ fullName: { $regex: escapeRegex(q.search), $options: 'i' } }, { email: { $regex: escapeRegex(q.search), $options: 'i' } }] }).distinct('_id');
     filter.userId = { $in: matchingUsers };
   }
   const [data, total] = await Promise.all([
@@ -79,13 +75,15 @@ managementRouter.get('/doctors', asyncHandler(async (req, res) => {
 managementRouter.post('/doctors', asyncHandler(async (req, res) => {
   const input = doctorCreateSchema.parse(req.body);
   if (await User.exists({ email: input.email.toLowerCase() })) throw new HttpError(409, 'An account with this email already exists');
-  const specialties = await Specialty.countDocuments({ _id: { $in: input.specialtyIds }, isActive: true });
+  const clinicId = clinicIdOf(req);
+  const specialties = await Specialty.countDocuments({ _id: { $in: input.specialtyIds }, clinicId, isActive: true });
   if (specialties !== new Set(input.specialtyIds).size) throw new HttpError(400, 'One or more specialties are invalid or inactive');
   const session = await mongoose.startSession();
   try {
     let result: unknown;
     await session.withTransaction(async () => {
       const [user] = await User.create([{ fullName: input.fullName, email: input.email.toLowerCase(), passwordHash: await bcrypt.hash(input.password, 12), phone: input.phone, role: 'doctor' }], { session });
+      await ClinicMembership.create([{ userId: user._id, clinicId, role: 'doctor', status: 'active' }], { session });
       const [doctor] = await Doctor.create([{ userId: user._id, specialtyIds: input.specialtyIds, bio: input.bio, consultationDurationMinutes: input.consultationDurationMinutes, consultationFee: input.consultationFee }], { session });
       result = { ...(doctor.toObject()), userId: { _id: user._id, fullName: user.fullName, email: user.email, phone: user.phone } };
     });
@@ -94,69 +92,61 @@ managementRouter.post('/doctors', asyncHandler(async (req, res) => {
 }));
 managementRouter.patch('/doctors/:id', asyncHandler(async (req, res) => {
   const input = z.object({ specialtyIds: z.array(z.string().regex(/^[a-f\d]{24}$/i)).min(1).optional(), bio: z.string().trim().max(2000).optional(), consultationDurationMinutes: z.number().int().min(10).max(180).optional(), consultationFee: z.number().min(0).max(1000000).optional(), isAcceptingAppointments: z.boolean().optional() }).parse(req.body);
+  const clinicId = clinicIdOf(req);
+  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(400, 'Invalid doctor identifier');
+  const target = await Doctor.findById(req.params.id).select('userId').lean();
+  if (!target || !(await ClinicMembership.exists({ userId: target.userId, clinicId, role: 'doctor' }))) throw new HttpError(404, 'Doctor not found');
   if (input.specialtyIds) {
-    const count = await Specialty.countDocuments({ _id: { $in: input.specialtyIds }, isActive: true });
+    const count = await Specialty.countDocuments({ _id: { $in: input.specialtyIds }, clinicId, isActive: true });
     if (count !== new Set(input.specialtyIds).size) throw new HttpError(400, 'One or more specialties are invalid or inactive');
   }
   const doctor = await Doctor.findByIdAndUpdate(req.params.id, { $set: input }, { new: true, runValidators: true }).populate({ path: 'userId', select: 'fullName email phone isActive' }).populate('specialtyIds', 'name').lean();
   if (!doctor) throw new HttpError(404, 'Doctor not found');
   res.json({ data: doctor });
 }));
+/** Suspends/reactivates the doctor's membership in THIS clinic only (a doctor may work at other clinics). */
 managementRouter.patch('/doctors/:id/status', asyncHandler(async (req, res) => {
   const input = z.object({ isActive: z.boolean() }).strict().parse(req.body);
+  const clinicId = clinicIdOf(req);
+  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(400, 'Invalid doctor identifier');
   const session = await mongoose.startSession();
   try {
     let response: { id: string; isActive: boolean } | null = null;
     await session.withTransaction(async () => {
       const doctor = await Doctor.findById(req.params.id).session(session);
       if (!doctor) throw new HttpError(404, 'Doctor not found');
-      const user = await User.findOne({ _id: doctor.userId, role: 'doctor' }).session(session);
-      if (!user) throw new HttpError(409, 'Doctor account is missing');
-      const shouldAcceptAppointments = input.isActive ? doctor.isAcceptingAppointments : false;
-      const changed = user.isActive !== input.isActive || doctor.isAcceptingAppointments !== shouldAcceptAppointments;
-      if (user.isActive !== input.isActive) {
-        user.isActive = input.isActive;
-        user.tokenVersion = (user.tokenVersion ?? 0) + 1;
-        await user.save({ session });
+      const membership = await ClinicMembership.findOneAndUpdate({ userId: doctor.userId, clinicId, role: 'doctor' }, { $set: { status: input.isActive ? 'active' : 'suspended' } }, { new: true, session });
+      if (!membership) throw new HttpError(404, 'Doctor not found');
+      if (!input.isActive) {
+        // Doctor stops receiving bookings here: release nothing silently, but block new bookings via membership check.
+        await AuditLog.create([{ clinicId, actorId: req.auth!.userId, action: 'doctor_membership_suspended', resource: 'clinic_membership', resourceId: String(membership._id), details: { isActive: false }, ipAddress: req.ip }], { session });
+      } else {
+        await AuditLog.create([{ clinicId, actorId: req.auth!.userId, action: 'doctor_membership_activated', resource: 'clinic_membership', resourceId: String(membership._id), details: { isActive: true }, ipAddress: req.ip }], { session });
       }
-      if (doctor.isAcceptingAppointments !== shouldAcceptAppointments) {
-        doctor.isAcceptingAppointments = shouldAcceptAppointments;
-        await doctor.save({ session });
-      }
-      if (changed) {
-        await AuditLog.create([{
-          actorId: req.auth!.userId,
-          action: input.isActive ? 'doctor_account_activated' : 'doctor_account_deactivated',
-          resource: 'doctor_account',
-          resourceId: String(doctor._id),
-          details: { isActive: input.isActive },
-          ipAddress: req.ip,
-        }], { session });
-      }
-      response = { id: String(doctor._id), isActive: user.isActive };
+      response = { id: String(doctor._id), isActive: input.isActive };
     });
     res.json({ data: response });
-  } finally {
-    await session.endSession();
-  }
+  } finally { await session.endSession(); }
 }));
 
-managementRouter.get('/specialties', asyncHandler(async (_req, res) => res.json({ data: await Specialty.find().sort({ name: 1 }).lean() })));
+managementRouter.get('/specialties', asyncHandler(async (req, res) => res.json({ data: await Specialty.find({ clinicId: clinicIdOf(req) }).sort({ name: 1 }).lean() })));
 managementRouter.post('/specialties', asyncHandler(async (req, res) => {
-  const input = specialtySchema.parse(req.body); const item = await Specialty.create(input); res.status(201).json({ data: item });
+  const input = specialtySchema.parse(req.body); const item = await Specialty.create({ ...input, clinicId: clinicIdOf(req) }); res.status(201).json({ data: item });
 }));
 managementRouter.patch('/specialties/:id', asyncHandler(async (req, res) => {
-  const input = specialtySchema.partial().parse(req.body); const item = await Specialty.findByIdAndUpdate(req.params.id, { $set: input }, { new: true, runValidators: true }).lean();
+  const input = specialtySchema.partial().parse(req.body); const item = await Specialty.findOneAndUpdate({ _id: req.params.id, clinicId: clinicIdOf(req) }, { $set: input }, { new: true, runValidators: true }).lean();
   if (!item) throw new HttpError(404, 'Specialty not found'); res.json({ data: item });
 }));
 
 managementRouter.patch('/appointments/:id/status', asyncHandler(async (req, res) => {
   const input = z.object({ status: z.enum(['checked_in', 'in_progress', 'completed', 'no_show', 'cancelled']) }).parse(req.body);
+  const clinicId = clinicIdOf(req);
+  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(400, 'Invalid appointment identifier');
   const session = await mongoose.startSession();
   try {
     let updated: any;
     await session.withTransaction(async () => {
-      const appointment = await Appointment.findById(req.params.id).session(session);
+      const appointment = await Appointment.findOne({ _id: req.params.id, clinicId }).session(session);
       if (!appointment) throw new HttpError(404, 'Appointment not found');
       if (!canAdminTransition(appointment.status as AppointmentStatus, input.status as AppointmentStatus)) throw new HttpError(409, `Cannot change appointment from ${appointment.status} to ${input.status}`);
       if (input.status === 'no_show' && !canMarkNoShow(appointment.endAt)) {
@@ -166,16 +156,17 @@ managementRouter.patch('/appointments/:id/status', asyncHandler(async (req, res)
       const setFields: Record<string, unknown> = { status: input.status };
       if (input.status === 'cancelled') setFields.cancelledAt = new Date();
       const changed = await Appointment.findOneAndUpdate(
-        { _id: appointment._id, status: previousStatus },
+        { _id: appointment._id, clinicId, status: previousStatus },
         { $set: setFields },
         { new: true, session, runValidators: true },
       );
       if (!changed) throw new HttpError(409, 'Appointment status changed. Refresh and try again.');
       if (input.status === 'cancelled') {
-        const released = await TimeSlot.updateOne({ _id: changed.timeSlotId, status: 'booked', appointmentId: changed._id }, { $set: { status: 'available' }, $unset: { appointmentId: 1 } }, { session });
+        const released = await TimeSlot.updateOne({ _id: changed.timeSlotId, clinicId, status: 'booked', appointmentId: changed._id }, { $set: { status: 'available' }, $unset: { appointmentId: 1 } }, { session });
         if (released.modifiedCount !== 1) throw new HttpError(409, 'Appointment slot state is inconsistent; cancellation was not completed');
       }
       await AuditLog.create([{
+        clinicId,
         actorId: req.auth!.userId,
         action: 'appointment_status_changed',
         resource: 'appointment',
@@ -189,4 +180,83 @@ managementRouter.patch('/appointments/:id/status', asyncHandler(async (req, res)
     await notifyAppointmentParties(String(updated._id), input.status === 'cancelled' ? 'cancelled' : 'status', req.auth!.userId);
     res.json({ data: updated });
   } finally { await session.endSession(); }
+}));
+
+
+// ---- Clinic profile, branches, staff and memberships (all scoped to the active clinic) ----
+const clinicProfileSchema = z.object({
+  name: z.string().trim().min(2).max(120).optional(), phone: z.string().trim().max(30).optional(), address: z.string().trim().max(300).optional(),
+  timezone: z.string().refine(isValidTimeZone, 'timezone must be a valid IANA identifier').optional(),
+  settings: z.object({ cancellationWindowHours: z.number().int().min(0).max(720).optional() }).strict().optional(),
+}).strict();
+
+managementRouter.get('/clinic', asyncHandler(async (req, res) => {
+  const clinic = await Clinic.findById(clinicIdOf(req)).lean();
+  res.json({ data: clinic });
+}));
+managementRouter.patch('/clinic', asyncHandler(async (req, res) => {
+  const input = clinicProfileSchema.parse(req.body);
+  const $set: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(input)) { if (k === 'settings') for (const [sk, sv] of Object.entries(v as object)) $set[`settings.${sk}`] = sv; else $set[k] = v; }
+  const clinic = await Clinic.findByIdAndUpdate(clinicIdOf(req), { $set }, { new: true, runValidators: true }).lean();
+  await AuditLog.create({ clinicId: clinicIdOf(req), actorId: req.auth!.userId, action: 'clinic_profile_updated', resource: 'clinic', resourceId: String(clinicIdOf(req)), details: { changedFields: Object.keys(input) }, ipAddress: req.ip });
+  res.json({ data: clinic });
+}));
+
+const branchSchema = z.object({ name: z.string().trim().min(2).max(120), address: z.string().trim().max(300).optional(), phone: z.string().trim().max(30).optional(), timezone: z.string().refine(isValidTimeZone, 'timezone must be a valid IANA identifier').optional(), isActive: z.boolean().optional() }).strict();
+managementRouter.get('/branches', asyncHandler(async (req, res) => res.json({ data: await ClinicBranch.find({ clinicId: clinicIdOf(req) }).sort({ name: 1 }).lean() })));
+managementRouter.post('/branches', asyncHandler(async (req, res) => {
+  const input = branchSchema.parse(req.body);
+  const data = await ClinicBranch.create({ ...input, clinicId: clinicIdOf(req) });
+  await AuditLog.create({ clinicId: clinicIdOf(req), actorId: req.auth!.userId, action: 'branch_created', resource: 'clinic_branch', resourceId: String(data._id), ipAddress: req.ip });
+  res.status(201).json({ data });
+}));
+managementRouter.patch('/branches/:id', asyncHandler(async (req, res) => {
+  const input = branchSchema.partial().parse(req.body);
+  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(400, 'Invalid branch identifier');
+  const data = await ClinicBranch.findOneAndUpdate({ _id: req.params.id, clinicId: clinicIdOf(req) }, { $set: input }, { new: true, runValidators: true }).lean();
+  if (!data) throw new HttpError(404, 'Branch not found');
+  res.json({ data });
+}));
+
+managementRouter.get('/members', asyncHandler(async (req, res) => {
+  const q = pageQuery.extend({ role: z.enum(['clinic_admin', 'doctor', 'patient']).optional() }).parse(req.query);
+  const filter: Record<string, unknown> = { clinicId: clinicIdOf(req) };
+  if (q.role) filter.role = q.role;
+  const [data, total] = await Promise.all([
+    ClinicMembership.find(filter).populate('userId', 'fullName email phone').sort({ createdAt: -1 }).skip((q.page - 1) * q.limit).limit(q.limit).lean(),
+    ClinicMembership.countDocuments(filter),
+  ]);
+  res.json({ data, meta: { page: q.page, limit: q.limit, total, pages: Math.ceil(total / q.limit) } });
+}));
+managementRouter.post('/staff-admins', asyncHandler(async (req, res) => {
+  const input = z.object({ fullName: z.string().trim().min(2).max(100), email: z.string().trim().email().max(254), password: z.string().min(12).max(128), phone: phoneSchema.optional() }).strict().parse(req.body);
+  const clinicId = clinicIdOf(req);
+  if (await User.exists({ email: input.email.toLowerCase() })) throw new HttpError(409, 'An account with this email already exists');
+  const session = await mongoose.startSession();
+  try {
+    let out: unknown;
+    await session.withTransaction(async () => {
+      const [user] = await User.create([{ fullName: input.fullName, email: input.email.toLowerCase(), passwordHash: await bcrypt.hash(input.password, 12), phone: input.phone, role: 'admin' }], { session });
+      await ClinicMembership.create([{ userId: user._id, clinicId, role: 'clinic_admin' }], { session });
+      await AuditLog.create([{ clinicId, actorId: req.auth!.userId, action: 'clinic_admin_created', resource: 'user_account', resourceId: String(user._id), ipAddress: req.ip }], { session });
+      out = { id: String(user._id), fullName: user.fullName, email: user.email };
+    });
+    res.status(201).json({ data: out });
+  } finally { await session.endSession(); }
+}));
+managementRouter.patch('/members/:id/status', asyncHandler(async (req, res) => {
+  const input = z.object({ status: z.enum(['active', 'suspended']) }).strict().parse(req.body);
+  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(400, 'Invalid membership identifier');
+  const clinicId = clinicIdOf(req);
+  const membership = await ClinicMembership.findOne({ _id: req.params.id, clinicId });
+  if (!membership) throw new HttpError(404, 'Member not found');
+  if (membership.role === 'clinic_admin' && input.status === 'suspended') {
+    if (String(membership.userId) === req.auth!.userId) throw new HttpError(409, 'You cannot suspend your own administrator membership');
+    const others = await ClinicMembership.countDocuments({ clinicId, role: 'clinic_admin', status: 'active', _id: { $ne: membership._id } });
+    if (!others) throw new HttpError(409, 'A clinic must keep at least one active administrator');
+  }
+  membership.status = input.status; await membership.save();
+  await AuditLog.create({ clinicId, actorId: req.auth!.userId, action: 'membership_status_changed', resource: 'clinic_membership', resourceId: String(membership._id), details: { status: input.status, role: membership.role }, ipAddress: req.ip });
+  res.json({ data: { id: String(membership._id), status: membership.status } });
 }));

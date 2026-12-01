@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { authenticate, authorize } from '../../middleware/authenticate.js';
+import { authenticate, requireTenant, authorize, clinicIdOf } from '../../middleware/authenticate.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { HttpError } from '../../utils/httpError.js';
 import { PaymentAttempt } from './payment.model.js';
@@ -9,13 +9,13 @@ import { verifyPaymobHmac, type PaymobTransaction } from './paymob.provider.js';
 export const paymentRouter = Router();
 const webhookRouter = Router();
 
-paymentRouter.post('/invoices/:invoiceId/checkout', authenticate, authorize('patient'), asyncHandler(async (req, res) => {
-  const result = await startInvoicePayment(req.params.invoiceId, req.auth!.userId, req.ip);
+paymentRouter.post('/invoices/:invoiceId/checkout', authenticate, requireTenant, authorize('patient'), asyncHandler(async (req, res) => {
+  const result = await startInvoicePayment(String(clinicIdOf(req)), req.params.invoiceId, req.auth!.userId, req.ip);
   res.status(201).json({ data: result });
 }));
 
-paymentRouter.get('/mine', authenticate, authorize('patient'), asyncHandler(async (req, res) => {
-  const attempts = await PaymentAttempt.find({ patientId: req.auth!.userId }).select('-providerIntentionId').sort({ createdAt: -1 }).limit(50).lean();
+paymentRouter.get('/mine', authenticate, requireTenant, authorize('patient'), asyncHandler(async (req, res) => {
+  const attempts = await PaymentAttempt.find({ clinicId: clinicIdOf(req), patientId: req.auth!.userId }).select('-providerIntentionId').sort({ createdAt: -1 }).limit(50).lean();
   res.json({ data: attempts });
 }));
 
