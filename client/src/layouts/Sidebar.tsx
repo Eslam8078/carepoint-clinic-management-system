@@ -16,12 +16,12 @@ const navItems = [
   { to: '/audit', label: 'Audit history', icon: Activity },
 ];
 
-export default function Sidebar({ user, onLogout, mobileOpen, closeMobile }: { user: User; onLogout: () => void; mobileOpen: boolean; closeMobile: () => void }) {
+export default function Sidebar({ user, clinicName, onLogout, mobileOpen, closeMobile }: { user: User; clinicName: string; onLogout: () => void; mobileOpen: boolean; closeMobile: () => void }) {
   return <>
     {mobileOpen && <button className="mobile-scrim" onClick={closeMobile} aria-label={tr('Close navigation')}/>}
     <aside className={`sidebar ${mobileOpen ? 'sidebar-open' : ''}`}>
       <div className="brand"><div className="brand-mark"><HeartPulse size={22}/></div><span>carepoint<span className="brand-dot">.</span></span></div>
-      <div className="workspace-switch"><div className="workspace-icon"><Stethoscope size={17}/></div><div><strong>{tr('Downtown Clinic')}</strong><small>{tr('Clinic workspace')}</small></div><ChevronDown size={15} className="subtle-icon"/></div>
+      <div className="workspace-switch"><div className="workspace-icon"><Stethoscope size={17}/></div><div><strong>{clinicName}</strong><small>{tr('Clinic workspace')}</small></div><ChevronDown size={15} className="subtle-icon"/></div>
       <div className="nav-caption">{tr('WORKSPACE')}</div>
       <nav className="nav-list">{navItems.map(item => <NavLink key={item.to} to={item.to} end={item.end} onClick={closeMobile} className={({isActive})=>`nav-link ${isActive?'active':''}`}><item.icon size={18}/><span>{tr(item.label)}</span></NavLink>)}</nav>
       <div className="nav-caption nav-caption-bottom">{tr('PREFERENCES')}</div>

@@ -58,6 +58,6 @@ export default function App() {
   const role = effectiveRole(user, active);
   const scoped = { ...user, role };
   return role === 'admin'
-    ? <AdminLayout key={lang} user={scoped} onLogout={logout} onUserUpdate={setUser} />
+    ? <AdminLayout key={lang} user={scoped} clinicName={active.clinicName} onLogout={logout} onUserUpdate={setUser} />
     : <RolePortalPage key={lang} user={scoped} onLogout={logout} onUserUpdate={setUser} />;
 }

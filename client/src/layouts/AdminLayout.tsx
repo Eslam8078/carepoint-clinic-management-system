@@ -15,9 +15,9 @@ import ClinicalPage from '../pages/admin/ClinicalPage';
 import AuditPage from '../pages/admin/AuditPage';
 import type { User } from '../types';
 
-export default function AdminLayout({ user, onLogout, onUserUpdate }: { user: User; onLogout: () => void; onUserUpdate: (user: User) => void }) {
+export default function AdminLayout({ user, clinicName, onLogout, onUserUpdate }: { user: User; clinicName: string; onLogout: () => void; onUserUpdate: (user: User) => void }) {
   const [mobileOpen, setMobileOpen] = useState(false);
-  return <div className="app-shell"><Sidebar user={user} onLogout={onLogout} mobileOpen={mobileOpen} closeMobile={()=>setMobileOpen(false)}/><main className="main-area"><Topbar user={user} onMenu={()=>setMobileOpen(true)} onLogout={onLogout}/><Routes>
+  return <div className="app-shell"><Sidebar user={user} clinicName={clinicName} onLogout={onLogout} mobileOpen={mobileOpen} closeMobile={()=>setMobileOpen(false)}/><main className="main-area"><Topbar user={user} onMenu={()=>setMobileOpen(true)} onLogout={onLogout}/><Routes>
     <Route path="/" element={<OverviewPage user={user}/>}/>
     <Route path="/appointments" element={<AppointmentsPage/>}/>
     <Route path="/doctors" element={<DoctorsPage/>}/>

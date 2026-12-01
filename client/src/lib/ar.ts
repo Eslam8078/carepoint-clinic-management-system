@@ -150,7 +150,6 @@ export const AR: Record<string, string> = {
   "Doctor schedules": "جداول الأطباء",
   "Doctors & staff": "الأطباء والعاملون",
   "Dosage": "الجرعة",
-  "Downtown Clinic": "العيادة",
   "Duration": "المدة",
   "EGP": "ج.م",
   "EGP ·": "ج.م ·",
