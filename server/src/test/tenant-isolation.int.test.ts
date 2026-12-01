@@ -184,7 +184,7 @@ describe('within a clinic, roles are separated', () => {
     const u = await User.create({ fullName: 'Other Doc', email: 'other.doc@test.local', passwordHash: 'x', role: 'doctor' });
     await Doctor.create({ userId: u._id, specialtyIds: [A.specialty._id] });
     await ClinicMembership.create({ userId: u._id, clinicId: A.clinic._id, role: 'doctor' });
-    const t = tokenFor(u);
+    const t = await tokenFor(u);
     const list = await request(app).get('/api/v1/clinical/records').set(as(t, A.clinic._id));
     expect(ids(list)).toEqual([]);
     expect((await request(app).get(`/api/v1/clinical/records/${dA.record._id}`).set(as(t, A.clinic._id))).status).toBe(404);
@@ -192,7 +192,7 @@ describe('within a clinic, roles are separated', () => {
   it('platform admin has no implicit clinical access', async () => {
     const { User } = await import('../modules/users/user.model.js');
     const p = await User.create({ fullName: 'Platform', email: 'platform@test.local', passwordHash: 'x', role: 'admin', isPlatformAdmin: true });
-    const t = tokenFor(p);
+    const t = await tokenFor(p);
     expect((await request(app).get('/api/v1/clinical/records').set(as(t, A.clinic._id))).status).toBe(403);
     expect((await request(app).get('/api/v1/clinical/records').set(as(t))).status).toBe(403);
     const clinics = await request(app).get('/api/v1/platform/clinics').set(as(t));

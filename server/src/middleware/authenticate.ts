@@ -4,6 +4,7 @@ import mongoose from 'mongoose';
 import { env } from '../config/env.js';
 import { HttpError } from '../utils/httpError.js';
 import { User } from '../modules/users/user.model.js';
+import { sessionActive } from '../modules/auth/auth.service.js';
 import { Clinic, ClinicMembership, type MembershipRole } from '../modules/tenancy/tenancy.models.js';
 
 export type EffectiveRole = 'admin' | 'doctor' | 'patient';
@@ -11,7 +12,7 @@ export type EffectiveRole = 'admin' | 'doctor' | 'patient';
 declare global {
   namespace Express {
     interface Request {
-      auth?: { userId: string; role: EffectiveRole; isPlatformAdmin: boolean };
+      auth?: { userId: string; role: EffectiveRole; isPlatformAdmin: boolean; sessionId: string };
       tenant?: { clinicId: string; membershipId: string; membershipRole: MembershipRole; timezone: string };
     }
   }
@@ -26,10 +27,11 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
     if (!header?.startsWith('Bearer ')) throw new HttpError(401, 'Authentication required');
     const payload = jwt.verify(header.slice(7), env.JWT_SECRET) as jwt.JwtPayload;
     if (typeof payload.sub !== 'string' || !mongoose.isValidObjectId(payload.sub)) throw new HttpError(401, 'Invalid access token');
+    if (typeof payload.sid !== 'string' || !(await sessionActive(payload.sub, payload.sid))) throw new HttpError(401, 'Session has ended');
     const user = await User.findById(payload.sub).select('_id isActive tokenVersion isPlatformAdmin');
     if (!user || !user.isActive || Number(payload.ver ?? 0) !== (user.tokenVersion ?? 0)) throw new HttpError(401, 'Account is unavailable');
     // role is provisional until a tenant is resolved; it grants nothing by itself.
-    req.auth = { userId: String(user._id), role: 'patient', isPlatformAdmin: Boolean(user.isPlatformAdmin) };
+    req.auth = { userId: String(user._id), role: 'patient', isPlatformAdmin: Boolean(user.isPlatformAdmin), sessionId: payload.sid };
     next();
   } catch (error) {
     next(error instanceof HttpError ? error : new HttpError(401, 'Invalid or expired access token'));

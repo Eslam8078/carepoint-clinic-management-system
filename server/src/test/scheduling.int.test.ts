@@ -21,7 +21,7 @@ async function extraPatient(f: ClinicFixture, n: number) {
   const { ClinicMembership } = await import('../modules/tenancy/tenancy.models.js');
   const u = await User.create({ fullName: `Extra ${n}`, email: `extra.${f.clinic.slug}.${n}@test.local`, passwordHash: 'x', role: 'patient' });
   await ClinicMembership.create({ userId: u._id, clinicId: f.clinic._id, role: 'patient' });
-  return tokenFor(u);
+  return await tokenFor(u);
 }
 
 describe('appointment concurrency (real MongoDB replica set transactions)', () => {

@@ -30,8 +30,12 @@ export async function loadApp() {
   return app;
 }
 
-export function tokenFor(user: { _id: unknown; tokenVersion?: number }) {
-  return jwt.sign({ sub: String(user._id), ver: user.tokenVersion ?? 0 }, process.env.JWT_SECRET!, { expiresIn: '1h' });
+/** Creates a live session (as login would) and returns a signed access token bound to it. */
+export async function tokenFor(user: { _id: unknown; tokenVersion?: number }) {
+  const { RefreshSession } = await import('../modules/auth/session.model.js');
+  const familyId = `fam-${Math.random().toString(36).slice(2)}`;
+  await RefreshSession.create({ userId: user._id, familyId, tokenHash: `test-${familyId}`, expiresAt: new Date(Date.now() + 3600_000) });
+  return jwt.sign({ sub: String(user._id), sid: familyId, ver: user.tokenVersion ?? 0 }, process.env.JWT_SECRET!, { expiresIn: '1h' });
 }
 
 export const TEST_PASSWORD = 'Correct-Horse-Battery-9';
@@ -59,7 +63,7 @@ export async function createClinicFixture(tag: string, timezone = 'Africa/Cairo'
   ]);
   const specialty = await Specialty.create({ clinicId: clinic._id, name: `General ${tag}` });
   const doctor = await Doctor.create({ userId: doctorUser._id, specialtyIds: [specialty._id], consultationFee: 300 });
-  return { clinic, admin, doctorUser, doctor, patient, specialty, adminToken: tokenFor(admin), doctorToken: tokenFor(doctorUser), patientToken: tokenFor(patient) };
+  return { clinic, admin, doctorUser, doctor, patient, specialty, adminToken: await tokenFor(admin), doctorToken: await tokenFor(doctorUser), patientToken: await tokenFor(patient) };
 }
 
 export const as = (token: string, clinicId?: unknown) => {

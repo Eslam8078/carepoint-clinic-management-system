@@ -1,4 +1,5 @@
-import { Router } from 'express';
+import { Router, type Request, type Response } from 'express';
+import { env } from '../../config/env.js';
 import rateLimit from 'express-rate-limit';
 import bcrypt from 'bcryptjs';
 import { User } from '../users/user.model.js';
@@ -7,6 +8,7 @@ import { AuditLog } from '../clinical/clinical.models.js';
 import { HttpError } from '../../utils/httpError.js';
 import { authenticate } from '../../middleware/authenticate.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
+import { z } from 'zod';
 import { registerSchema, loginSchema, profileUpdateSchema, passwordChangeSchema } from './auth.schemas.js';
 import * as authService from './auth.service.js';
 
@@ -29,45 +31,62 @@ const registrationLimiter = rateLimit({
   message: { error: { message: 'Too many registration attempts. Please try again later.' } },
 });
 
+const clientInfo = (req: Request) => ({ ip: req.ip, userAgent: req.header('user-agent') });
+const cookieOptions = () => ({ httpOnly: true, secure: env.NODE_ENV === 'production', sameSite: 'strict' as const, path: '/api/v1/auth', maxAge: env.REFRESH_TOKEN_DAYS * 86400_000 });
+function sendSession(res: Response, status: number, result: { refreshToken: string } & Record<string, unknown>) {
+  const { refreshToken, ...body } = result;
+  res.cookie(authService.REFRESH_COOKIE, refreshToken, cookieOptions());
+  res.status(status).json({ data: body });
+}
+/** CSRF defence for cookie-authenticated endpoints: custom header (forces a CORS preflight) plus Origin check. */
+function csrfGuard(req: Request) {
+  if (req.header('x-requested-with') !== 'carepoint') throw new HttpError(403, 'Missing CSRF header');
+  const origin = req.header('origin');
+  if (origin && origin !== env.CLIENT_ORIGIN) throw new HttpError(403, 'Origin not allowed');
+}
+
 authRouter.post('/register', registrationLimiter, asyncHandler(async (req, res) => {
   const input = registerSchema.parse(req.body);
-  const result = await authService.register(input);
-  res.status(201).json({ data: result });
+  sendSession(res, 201, await authService.register(input, clientInfo(req)));
 }));
 
 authRouter.post('/login', loginLimiter, asyncHandler(async (req, res) => {
   const input = loginSchema.parse(req.body);
-  const result = await authService.login(input.email, input.password);
-  res.json({ data: result });
+  sendSession(res, 200, await authService.login(input.email, input.password, clientInfo(req)));
 }));
 
-
-authRouter.post('/logout', authenticate, asyncHandler(async (req, res) => {
-  const session = await mongoose.startSession();
+authRouter.post('/refresh', asyncHandler(async (req, res) => {
+  csrfGuard(req);
   try {
-    await session.withTransaction(async () => {
-      const user = await User.findOneAndUpdate(
-        { _id: req.auth!.userId, isActive: true },
-        { $inc: { tokenVersion: 1 } },
-        { new: true, session },
-      ).select('_id');
-      if (!user) throw new HttpError(401, 'Account is unavailable');
-      await AuditLog.create([{
-        actorId: user._id,
-        action: 'logout',
-        resource: 'user_session',
-        resourceId: String(user._id),
-        ipAddress: req.ip,
-      }], { session });
-    });
-    res.json({ data: { message: 'Signed out successfully' } });
-  } finally {
-    await session.endSession();
+    sendSession(res, 200, await authService.refresh(req.cookies?.[authService.REFRESH_COOKIE], clientInfo(req)));
+  } catch (error) {
+    res.clearCookie(authService.REFRESH_COOKIE, { ...cookieOptions(), maxAge: undefined });
+    throw error;
   }
 }));
 
+const resetLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false, message: { error: { message: 'Too many requests. Please try again later.' } } });
+authRouter.post('/password-reset/request', resetLimiter, asyncHandler(async (req, res) => {
+  const { email } = z.object({ email: z.string().trim().email().max(254) }).strict().parse(req.body);
+  try { await authService.requestPasswordReset(email); } catch (error) { if (env.NODE_ENV !== 'production') console.warn('Password reset email failed', error instanceof Error ? error.message : error); }
+  res.status(202).json({ data: { message: 'If an account exists for this email, a reset link has been sent.' } });
+}));
+authRouter.post('/password-reset/confirm', resetLimiter, asyncHandler(async (req, res) => {
+  const input = z.object({ token: z.string().min(20).max(200), newPassword: registerSchema.shape.password }).strict().parse(req.body);
+  const userId = await authService.resetPassword(input.token, input.newPassword);
+  await AuditLog.create({ actorId: userId, action: 'password_reset', resource: 'user_credentials', resourceId: userId, ipAddress: req.ip });
+  res.json({ data: { message: 'Password updated. Please sign in.' } });
+}));
+
+authRouter.post('/logout', authenticate, asyncHandler(async (req, res) => {
+  await authService.revokeFamily(req.auth!.sessionId);
+  await AuditLog.create({ actorId: req.auth!.userId, action: 'logout', resource: 'user_session', resourceId: req.auth!.sessionId, ipAddress: req.ip });
+  res.clearCookie(authService.REFRESH_COOKIE, { ...cookieOptions(), maxAge: undefined });
+  res.json({ data: { message: 'Signed out successfully' } });
+}));
+
 authRouter.get('/me', authenticate, asyncHandler(async (req, res) => {
-  const user = await User.findById(req.auth!.userId).select('fullName email phone role preferredLanguage createdAt');
+  const user = await User.findById(req.auth!.userId).select('fullName email phone role isPlatformAdmin preferredLanguage createdAt');
   res.json({ data: { ...user?.toObject(), memberships: await authService.membershipsOf(req.auth!.userId) } });
 }));
 
@@ -111,6 +130,7 @@ authRouter.patch('/me/password', authenticate, asyncHandler(async (req, res) => 
       user.passwordHash = await bcrypt.hash(input.newPassword, 12);
       user.tokenVersion = (user.tokenVersion ?? 0) + 1;
       await user.save({ session });
+      await authService.revokeAllSessions(user._id);
       await AuditLog.create([{
         actorId: user._id,
         action: 'password_changed',
