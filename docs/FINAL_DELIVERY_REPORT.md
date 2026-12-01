@@ -11,7 +11,7 @@ Date: 2026-12-01. Every number below comes from a command run in the build sandb
 | server: `npx vitest run` | 12 files, 107 tests passed |
 | client: `npm run build` | exit 0 |
 | client: `npm test` | 2 files, 9 tests passed |
-| server: `npm audit --omit=dev` | 1 high (zod DoS on oversized collections; fix needs zod 4 major upgrade, not applied) |
+| server: `npm audit --omit=dev` | 0 vulnerabilities (zod upgraded to 4) |
 | client: `npm audit --omit=dev` | 0 vulnerabilities |
 
 ## Status table
@@ -42,5 +42,4 @@ Date: 2026-12-01. Every number below comes from a command run in the build sandb
 | Backups / monitoring | Partially implemented | JSON backup in migration script only |
 
 ## Known risks
-- zod high advisory (server) is open; request body size is capped, so exposure is limited, but upgrade is recommended.
 - Demo seed refuses production and needs DEMO_PASSWORD from the environment. No credentials are stored in the repository.
