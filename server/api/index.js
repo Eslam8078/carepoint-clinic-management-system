@@ -15,7 +15,7 @@ export default async function handler(req, res) {
     console.error('Startup failed', error);
     res.statusCode = 503;
     res.setHeader('Content-Type', 'application/json');
-    return res.end(JSON.stringify({ error: { message: 'Service unavailable' } }));
+    return res.end(JSON.stringify({ error: { message: 'Service unavailable', code: String(error?.name) + ': ' + String(error?.message).replace(/mongodb(\+srv)?:\/\/[^ ]+/g, '[uri]').slice(0, 200) } }));
   }
   const { app } = await import('../dist/app.js');
   return app(req, res);
