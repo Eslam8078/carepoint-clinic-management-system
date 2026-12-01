@@ -1,0 +1,45 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { Activity, Check } from 'lucide-react';
+import { api } from '../../api';
+import type { AdminDoctorRow, ScheduleRow } from '../../types';
+
+export default function SchedulesPage() {
+  const [doctors, setDoctors] = useState<AdminDoctorRow[]>([]);
+  const [doctorId, setDoctorId] = useState('');
+  const [schedules, setSchedules] = useState<ScheduleRow[]>([]);
+  const [dayOfWeek, setDayOfWeek] = useState('1');
+  const [startTime, setStartTime] = useState('09:00');
+  const [endTime, setEndTime] = useState('17:00');
+  const [duration, setDuration] = useState('30');
+  const [from, setFrom] = useState(new Date(Date.now()+86400000).toISOString().slice(0,10));
+  const [to, setTo] = useState(new Date(Date.now()+7*86400000).toISOString().slice(0,10));
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState('');
+  const days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  useEffect(()=>{api<AdminDoctorRow[]>('/admin/manage/doctors?page=1&limit=100').then(list=>{setDoctors(list);if(list.length)setDoctorId(list[0]._id);}).catch(e=>setError(e instanceof Error?e.message:'Unable to load doctors'));},[]);
+  const loadSchedules = () => { if(!doctorId){setSchedules([]);return;} api<ScheduleRow[]>(`/schedules/doctors/${doctorId}`).then(setSchedules).catch(e=>setError(e instanceof Error?e.message:'Unable to load schedules')); };
+  useEffect(()=>{void loadSchedules();},[doctorId]);
+  async function addSchedule(e: FormEvent) {
+    e.preventDefault();setBusy('schedule');setError('');setNotice('');
+    try { await api(`/schedules/doctors/${doctorId}`,{method:'POST',body:JSON.stringify({dayOfWeek:Number(dayOfWeek),startTime,endTime,slotDurationMinutes:Number(duration),isActive:true})});setNotice('Weekly schedule added. Generate slots for a date range to make it bookable.');await loadSchedules(); }
+    catch(e){setError(e instanceof Error?e.message:'Unable to add schedule');}finally{setBusy('');}
+  }
+  async function toggleSchedule(item: ScheduleRow) {
+    setBusy(item._id);setError('');setNotice('');
+    try { await api(`/schedules/${item._id}`,{method:'PATCH',body:JSON.stringify({isActive:!item.isActive})});setNotice(`Schedule ${item.isActive?'paused':'activated'}.`);await loadSchedules(); }
+    catch(e){setError(e instanceof Error?e.message:'Unable to update schedule');}finally{setBusy('');}
+  }
+  async function generateSlots(e: FormEvent) {
+    e.preventDefault();setBusy('generate');setError('');setNotice('');
+    try { const result=await api<{generatedCandidates:number;range:{from:string;to:string}}>(`/schedules/doctors/${doctorId}/generate-slots`,{method:'POST',body:JSON.stringify({from,to})});setNotice(`Slot generation completed: ${result.generatedCandidates} candidate time slots processed for ${from} to ${to}. Existing slots are preserved.`); }
+    catch(e){setError(e instanceof Error?e.message:'Unable to generate slots');}finally{setBusy('');}
+  }
+  return <div className="page simple-page"><div className="page-heading"><div><div className="eyebrow">SCHEDULING WORKSPACE</div><h1>Doctor schedules</h1><p>Configure weekly working hours and generate bookable appointment slots.</p></div><button className="secondary-btn" onClick={loadSchedules}><Activity size={16}/> Refresh</button></div>
+    {error&&<div className="notice"><Activity size={17}/><span>{error}</span></div>}{notice&&<div className="notice success-notice"><Check size={17}/><span>{notice}</span></div>}
+    <section className="panel form-panel"><div className="panel-heading"><div><h2>Select doctor</h2><p>Schedule changes apply to one doctor at a time.</p></div></div><label className="schedule-doctor-select">Doctor<select value={doctorId} onChange={e=>setDoctorId(e.target.value)}><option value="">Choose a doctor</option>{doctors.map(d=><option key={d._id} value={d._id}>{d.userId?.fullName||'Doctor'}{d.userId?.isActive===false?' (inactive)':''}</option>)}</select></label>{!doctors.length&&<p className="muted">Create a doctor account first, then configure their schedule.</p>}</section>
+    {doctorId&&<><section className="panel form-panel"><div className="panel-heading"><div><h2>Add weekly working hours</h2><p>Overlapping active schedules are rejected by the API.</p></div></div><form className="admin-form" onSubmit={addSchedule}><label>Day of week<select value={dayOfWeek} onChange={e=>setDayOfWeek(e.target.value)}>{days.map((d,i)=><option key={d} value={i}>{d}</option>)}</select></label><label>Slot duration<select value={duration} onChange={e=>setDuration(e.target.value)}>{[10,15,20,30,45,60,90,120,180].map(n=><option key={n} value={n}>{n} minutes</option>)}</select></label><label>Start time<input type="time" value={startTime} onChange={e=>setStartTime(e.target.value)} required/></label><label>End time<input type="time" value={endTime} onChange={e=>setEndTime(e.target.value)} required/></label><div className="form-wide form-actions"><button className="primary-btn" disabled={busy==='schedule'}>{busy==='schedule'?'Saving…':'Add schedule'}</button></div></form></section>
+    <section className="panel table-panel"><div className="panel-heading"><div><h2>Weekly schedule</h2><p>{schedules.length} schedule blocks</p></div></div><div className="table-overflow"><table><thead><tr><th>Day</th><th>Working hours</th><th>Slot length</th><th>Status</th><th>Action</th></tr></thead><tbody>{schedules.map(item=><tr key={item._id}><td><strong>{days[item.dayOfWeek]}</strong></td><td>{item.startTime}–{item.endTime}</td><td>{item.slotDurationMinutes} minutes</td><td><span className={`status ${item.isActive?'status-confirmed':'status-cancelled'}`}><i/>{item.isActive?'Active':'Paused'}</span></td><td><button className={`text-link ${item.isActive?'danger-link':''}`} disabled={busy===item._id} onClick={()=>void toggleSchedule(item)}>{busy===item._id?'Saving…':item.isActive?'Pause':'Activate'}</button></td></tr>)}{!schedules.length&&<tr><td colSpan={5} className="empty-state">No schedule blocks configured for this doctor.</td></tr>}</tbody></table></div></section>
+    <section className="panel form-panel"><div className="panel-heading"><div><h2>Generate appointment slots</h2><p>Creates future time slots from active weekly schedules. Maximum range is 31 days.</p></div></div><form className="admin-form" onSubmit={generateSlots}><label>From date<input type="date" value={from} min={new Date().toISOString().slice(0,10)} onChange={e=>setFrom(e.target.value)} required/></label><label>To date<input type="date" value={to} min={from} onChange={e=>setTo(e.target.value)} required/></label><div className="form-wide form-actions"><button className="primary-btn" disabled={busy==='generate' || !from || !to || from>to}>{busy==='generate'?'Generating…':'Generate available slots'}</button></div></form></section></>}
+  </div>;
+}

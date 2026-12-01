@@ -1,0 +1,133 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { authenticate, authorize } from '../../middleware/authenticate.js';
+import { asyncHandler } from '../../utils/asyncHandler.js';
+import { appointmentHistoryQuerySchema, bookAppointmentSchema, cancelAppointmentSchema, rescheduleAppointmentSchema } from './appointment.schemas.js';
+import * as service from './appointment.service.js';
+import { Appointment } from './appointment.model.js';
+import { TimeSlot } from './slot.model.js';
+import { Doctor } from '../doctors/doctor.model.js';
+import { User } from '../users/user.model.js';
+import { HttpError } from '../../utils/httpError.js';
+import { canDoctorTransition, canMarkNoShow, type AppointmentStatus } from './appointment-status.js';
+import { notifyAppointmentParties } from '../notifications/notification.service.js';
+import mongoose from 'mongoose';
+import { AuditLog } from '../clinical/clinical.models.js';
+
+export const appointmentRouter = Router();
+
+appointmentRouter.get('/my', authenticate, authorize('patient'), asyncHandler(async (req, res) => {
+  const pagination = appointmentHistoryQuerySchema.parse(req.query);
+  const filter = { patientId: req.auth!.userId };
+  const [data, total] = await Promise.all([
+    service.listMine(req.auth!.userId, pagination.page, pagination.limit),
+    Appointment.countDocuments(filter),
+  ]);
+  res.json({ data, meta: { ...pagination, total, pages: Math.ceil(total / pagination.limit) } });
+}));
+
+appointmentRouter.post('/', authenticate, authorize('patient'), asyncHandler(async (req, res) => {
+  const input = bookAppointmentSchema.parse(req.body);
+  const appointment = await service.book(req.auth!.userId, input.timeSlotId, input.reason);
+  await notifyAppointmentParties(String(appointment._id), 'booked', req.auth!.userId);
+  res.status(201).json({ data: appointment });
+}));
+
+appointmentRouter.patch('/:id/cancel', authenticate, authorize('patient'), asyncHandler(async (req, res) => {
+  const input = cancelAppointmentSchema.parse(req.body ?? {});
+  const appointment = await service.cancel(req.auth!.userId, req.params.id, input.reason);
+  await notifyAppointmentParties(String(appointment._id), 'cancelled', req.auth!.userId);
+  res.json({ data: appointment });
+}));
+
+appointmentRouter.patch('/:id/reschedule', authenticate, authorize('patient'), asyncHandler(async (req, res) => {
+  const input = rescheduleAppointmentSchema.parse(req.body);
+  const appointment = await service.reschedule(req.auth!.userId, req.params.id, input.timeSlotId);
+  await notifyAppointmentParties(String(appointment._id), 'rescheduled', req.auth!.userId);
+  res.json({ data: appointment });
+}));
+
+
+appointmentRouter.get('/doctor/my', authenticate, authorize('doctor'), asyncHandler(async (req, res) => {
+  const doctor = await Doctor.findOne({ userId: req.auth!.userId }).select('_id').lean();
+  if (!doctor) throw new HttpError(404, 'Doctor profile was not found');
+  const page = Math.max(1, Number(req.query.page) || 1);
+  const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 20));
+  const filter = { doctorId: doctor._id };
+  const [data, total] = await Promise.all([
+    Appointment.find(filter).populate({ path: 'patientId', select: 'fullName phone email' }).sort({ startAt: 1 }).skip((page - 1) * limit).limit(limit).lean(),
+    Appointment.countDocuments(filter),
+  ]);
+  res.json({ data, meta: { page, limit, total, pages: Math.ceil(total / limit) } });
+}));
+
+appointmentRouter.patch('/:id/doctor-status', authenticate, authorize('doctor'), asyncHandler(async (req, res) => {
+  const { status } = z.object({ status: z.enum(['checked_in', 'in_progress', 'completed', 'no_show']) }).parse(req.body);
+  const doctor = await Doctor.findOne({ userId: req.auth!.userId }).select('_id').lean();
+  if (!doctor) throw new HttpError(404, 'Doctor profile was not found');
+  const session = await mongoose.startSession();
+  let updated: any;
+  try {
+    await session.withTransaction(async () => {
+      const appointment = await Appointment.findOne({ _id: req.params.id, doctorId: doctor._id }).session(session);
+      if (!appointment) throw new HttpError(404, 'Appointment not found');
+      if (!canDoctorTransition(appointment.status as AppointmentStatus, status as AppointmentStatus)) {
+        throw new HttpError(409, `Cannot change appointment from ${appointment.status} to ${status}`);
+      }
+      if (status === 'no_show' && !canMarkNoShow(appointment.endAt)) {
+        throw new HttpError(409, 'A no-show can only be recorded after the scheduled appointment end time');
+      }
+      const previousStatus = appointment.status;
+      updated = await Appointment.findOneAndUpdate(
+        { _id: appointment._id, doctorId: doctor._id, status: previousStatus },
+        { $set: { status } },
+        { new: true, runValidators: true, session },
+      );
+      if (!updated) throw new HttpError(409, 'Appointment status changed. Refresh and try again.');
+      await AuditLog.create([{
+        actorId: req.auth!.userId,
+        action: 'appointment_status_changed',
+        resource: 'appointment',
+        resourceId: String(updated._id),
+        patientId: updated.patientId,
+        details: { from: previousStatus, to: status },
+        ipAddress: req.ip,
+      }], { session });
+    });
+  } finally {
+    await session.endSession();
+  }
+  await notifyAppointmentParties(String(updated._id), 'status', req.auth!.userId);
+  res.json({ data: updated });
+}));
+
+appointmentRouter.get('/admin/all', authenticate, authorize('admin'), asyncHandler(async (req, res) => {
+  const page = Math.max(1, Number(req.query.page) || 1);
+  const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 20));
+  const status = typeof req.query.status === 'string' && req.query.status ? z.enum(['confirmed', 'checked_in', 'in_progress', 'completed', 'cancelled', 'no_show']).parse(req.query.status) : undefined;
+  const from = typeof req.query.from === 'string' && req.query.from ? new Date(req.query.from) : undefined;
+  const to = typeof req.query.to === 'string' && req.query.to ? new Date(req.query.to) : undefined;
+  if (from && Number.isNaN(from.getTime())) throw new HttpError(400, 'Invalid from date');
+  if (to && Number.isNaN(to.getTime())) throw new HttpError(400, 'Invalid to date');
+  if (from && to && from > to) throw new HttpError(400, 'Start date must be on or before end date');
+  const filter: Record<string, unknown> = {};
+  if (status) filter.status = status;
+  if (from || to) filter.startAt = { ...(from ? { $gte: from } : {}), ...(to ? { $lte: to } : {}) };
+  if (typeof req.query.search === 'string' && req.query.search.trim()) {
+    const escaped = req.query.search.trim().slice(0, 100).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const matchingUsers = await User.find({ $or: [{ fullName: { $regex: escaped, $options: 'i' } }, { email: { $regex: escaped, $options: 'i' } }] }).distinct('_id');
+    const matchingDoctors = await Doctor.find({ userId: { $in: matchingUsers } }).distinct('_id');
+    filter.$or = [{ patientId: { $in: matchingUsers } }, { doctorId: { $in: matchingDoctors } }];
+  }
+  const [items, total] = await Promise.all([
+    Appointment.find(filter).populate({ path: 'patientId', select: 'fullName email phone' }).populate({ path: 'doctorId', populate: { path: 'userId', select: 'fullName email' } }).sort({ startAt: -1 }).skip((page - 1) * limit).limit(limit).lean(),
+    Appointment.countDocuments(filter),
+  ]);
+  res.json({ data: items, meta: { page, limit, total, pages: Math.ceil(total / limit) } });
+}));
+
+export async function assertDoctorSlotAvailable(doctorId: string, slotId: string) {
+  const slot = await TimeSlot.findOne({ _id: slotId, doctorId, status: 'available' });
+  if (!slot) throw new HttpError(409, 'Slot is unavailable');
+  return slot;
+}

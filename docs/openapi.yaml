@@ -1,0 +1,183 @@
+openapi: 3.0.3
+info:
+  title: Carepoint Clinic Management API
+  version: 1.2.0
+  description: Proposal-aligned clinic and appointment management API.
+servers:
+  - url: http://localhost:4000/api/v1
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            message: { type: string }
+    SlotBooking:
+      type: object
+      required: [timeSlotId]
+      properties:
+        timeSlotId: { type: string, pattern: '^[a-fA-F0-9]{24}$' }
+        reason: { type: string, maxLength: 500 }
+paths:
+  /health:
+    get:
+      summary: Liveness probe
+      responses:
+        '200': { description: API process is responding }
+  /health/ready:
+    get:
+      summary: Readiness and database probe
+      responses:
+        '200': { description: API and database are ready }
+        '503': { description: Database is not ready }
+  /auth/register:
+    post:
+      summary: Register a patient
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fullName, email, password]
+              properties:
+                fullName: { type: string, minLength: 2, maxLength: 100 }
+                email: { type: string, format: email }
+                password: { type: string, minLength: 10, maxLength: 128 }
+                phone: { type: string, maxLength: 30 }
+      responses:
+        '201': { description: Patient created and token returned }
+        '400': { description: Validation error }
+        '409': { description: Email already registered }
+  /auth/login:
+    post:
+      summary: Authenticate a user
+      responses:
+        '200': { description: User and access token returned }
+        '401': { description: Invalid credentials }
+  /doctors:
+    get:
+      summary: Browse active doctors
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1, default: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 50, default: 12 }
+        - in: query
+          name: specialtyId
+          schema: { type: string }
+      responses:
+        '200': { description: Doctor page and pagination metadata }
+  /doctors/{id}/availability:
+    get:
+      summary: List available future slots for a date
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+        - in: query
+          name: date
+          required: true
+          schema: { type: string, format: date }
+      responses:
+        '200': { description: Available slots }
+        '400': { description: Invalid date }
+  /appointments:
+    post:
+      summary: Book a slot (patient)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SlotBooking' }
+      responses:
+        '201': { description: Appointment created }
+        '401': { description: Authentication required }
+        '409': { description: Slot no longer available }
+  /appointments/my:
+    get:
+      summary: List the authenticated patient's bookings
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Patient appointments }
+  /admin/dashboard:
+    get:
+      summary: Admin dashboard aggregates
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Dashboard counts }
+        '403': { description: Admin role required }
+  /appointments/admin/all:
+    get:
+      summary: List and filter appointments (admin)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1, default: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - in: query
+          name: status
+          schema: { type: string, enum: [confirmed, checked_in, in_progress, completed, cancelled, no_show] }
+        - in: query
+          name: from
+          schema: { type: string, format: date-time }
+        - in: query
+          name: to
+          schema: { type: string, format: date-time }
+        - in: query
+          name: search
+          schema: { type: string, maxLength: 100 }
+      responses:
+        '200': { description: Filtered appointments and pagination metadata }
+        '400': { description: Invalid query values }
+        '403': { description: Admin role required }
+  /notifications:
+    get:
+      summary: List notifications belonging to the authenticated user
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        '200': { description: Latest notifications and unread count }
+        '401': { description: Authentication required }
+  /notifications/read-all:
+    patch:
+      summary: Mark all of the authenticated user's notifications as read
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Number of notifications updated }
+  /notifications/{id}/read:
+    patch:
+      summary: Mark one owned notification as read
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, pattern: '^[a-fA-F0-9]{24}$' }
+      responses:
+        '200': { description: Updated notification }
+        '404': { description: Notification not found for this user }
+  /admin/reports/summary:
+    get:
+      summary: Current clinic report summary
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Patient, doctor, appointment totals and appointment status counts }
+        '403': { description: Admin role required }

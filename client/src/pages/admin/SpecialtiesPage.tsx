@@ -1,0 +1,30 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { Activity, Check } from 'lucide-react';
+import { api } from '../../api';
+import type { SpecialtyRow } from '../../types';
+
+export default function SpecialtiesPage() {
+  const [items, setItems] = useState<SpecialtyRow[]>([]);
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState('');
+  const load = () => api<SpecialtyRow[]>('/admin/manage/specialties').then(setItems).catch(e=>setError(e instanceof Error ? e.message : 'Unable to load specialties'));
+  useEffect(()=>{void load();},[]);
+  async function create(e: FormEvent) {
+    e.preventDefault(); setBusy('create'); setError(''); setNotice('');
+    try { await api('/admin/manage/specialties',{method:'POST',body:JSON.stringify({name,description:description||undefined,isActive:true})}); setName('');setDescription('');setNotice('Specialty created successfully.');await load(); }
+    catch(e){setError(e instanceof Error?e.message:'Unable to create specialty');} finally{setBusy('');}
+  }
+  async function toggle(item: SpecialtyRow) {
+    setBusy(item._id);setError('');setNotice('');
+    try { await api(`/admin/manage/specialties/${item._id}`,{method:'PATCH',body:JSON.stringify({isActive:item.isActive===false})});setNotice(`Specialty ${item.isActive===false?'activated':'deactivated'}.`);await load(); }
+    catch(e){setError(e instanceof Error?e.message:'Unable to update specialty');}finally{setBusy('');}
+  }
+  return <div className="page simple-page"><div className="page-heading"><div><div className="eyebrow">CLINIC CONFIGURATION</div><h1>Specialties</h1><p>Maintain the specialties available for doctor profiles and appointment discovery.</p></div><button className="secondary-btn" onClick={()=>void load()}><Activity size={16}/> Refresh</button></div>
+    {error&&<div className="notice"><Activity size={17}/><span>{error}</span></div>}{notice&&<div className="notice success-notice"><Check size={17}/><span>{notice}</span></div>}
+    <section className="panel form-panel"><div className="panel-heading"><div><h2>Add a specialty</h2><p>Specialty names must be unique.</p></div></div><form className="admin-form" onSubmit={create}><label>Specialty name<input value={name} onChange={e=>setName(e.target.value)} minLength={2} maxLength={100} required/></label><label>Description (optional)<input value={description} onChange={e=>setDescription(e.target.value)} maxLength={1000}/></label><div className="form-wide form-actions"><button className="primary-btn" disabled={busy==='create'}>{busy==='create'?'Saving…':'Create specialty'}</button></div></form></section>
+    <section className="panel table-panel"><div className="panel-heading"><div><h2>Available specialties</h2><p>{items.length} records</p></div></div><div className="table-overflow"><table><thead><tr><th>Name</th><th>Description</th><th>Status</th><th>Action</th></tr></thead><tbody>{items.map(item=><tr key={item._id}><td><strong>{item.name}</strong></td><td>{(item as any).description||'—'}</td><td><span className={`status ${item.isActive===false?'status-cancelled':'status-confirmed'}`}><i/>{item.isActive===false?'Inactive':'Active'}</span></td><td><button className={`text-link ${item.isActive!==false?'danger-link':''}`} disabled={busy===item._id} onClick={()=>void toggle(item)}>{busy===item._id?'Saving…':item.isActive===false?'Activate':'Deactivate'}</button></td></tr>)}{!items.length&&<tr><td colSpan={4} className="empty-state">No specialties created yet.</td></tr>}</tbody></table></div></section>
+  </div>;
+}

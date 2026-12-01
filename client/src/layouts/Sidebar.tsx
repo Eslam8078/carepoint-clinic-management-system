@@ -1,0 +1,34 @@
+import { NavLink } from 'react-router-dom';
+import { ChevronDown, ChevronRight, CircleHelp, HeartPulse, LayoutDashboard, LogOut, Settings2, Stethoscope, Users, CalendarDays, Activity } from 'lucide-react';
+import { initials } from '../lib/identity';
+import type { User } from '../types';
+
+const navItems = [
+  { to: '/', label: 'Overview', icon: LayoutDashboard, end: true },
+  { to: '/appointments', label: 'Appointments', icon: CalendarDays },
+  { to: '/doctors', label: 'Doctors & staff', icon: Stethoscope },
+  { to: '/schedules', label: 'Doctor schedules', icon: CalendarDays },
+  { to: '/patients', label: 'Patients', icon: Users },
+  { to: '/specialties', label: 'Specialties', icon: HeartPulse },
+  { to: '/reports', label: 'Reports', icon: Activity },
+  { to: '/clinical', label: 'Clinical records', icon: Activity },
+  { to: '/audit', label: 'Audit history', icon: Activity },
+];
+
+export default function Sidebar({ user, onLogout, mobileOpen, closeMobile }: { user: User; onLogout: () => void; mobileOpen: boolean; closeMobile: () => void }) {
+  return <>
+    {mobileOpen && <button className="mobile-scrim" onClick={closeMobile} aria-label="Close navigation"/>}
+    <aside className={`sidebar ${mobileOpen ? 'sidebar-open' : ''}`}>
+      <div className="brand"><div className="brand-mark"><HeartPulse size={22}/></div><span>carepoint<span className="brand-dot">.</span></span></div>
+      <div className="workspace-switch"><div className="workspace-icon"><Stethoscope size={17}/></div><div><strong>Downtown Clinic</strong><small>Clinic workspace</small></div><ChevronDown size={15} className="subtle-icon"/></div>
+      <div className="nav-caption">WORKSPACE</div>
+      <nav className="nav-list">{navItems.map(item => <NavLink key={item.to} to={item.to} end={item.end} onClick={closeMobile} className={({isActive})=>`nav-link ${isActive?'active':''}`}><item.icon size={18}/><span>{item.label}</span></NavLink>)}</nav>
+      <div className="nav-caption nav-caption-bottom">PREFERENCES</div>
+      <NavLink to="/settings" onClick={closeMobile} className={({isActive})=>`nav-link ${isActive?'active':''}`}><Settings2 size={18}/><span>Settings</span></NavLink>
+      <div className="sidebar-bottom">
+        <div className="help-card"><div className="help-icon"><CircleHelp size={17}/></div><div><strong>Need a hand?</strong><small>Visit the help centre</small></div><ChevronRight size={16}/></div>
+        <div className="profile-row"><div className="avatar avatar-purple">{initials(user.fullName)}</div><div className="profile-copy"><strong>{user.fullName}</strong><small>{user.role}</small></div><button className="icon-btn" onClick={onLogout} title="Sign out" aria-label="Sign out"><LogOut size={17}/></button></div>
+      </div>
+    </aside>
+  </>;
+}
