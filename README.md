@@ -185,3 +185,11 @@ Patient appointment history accepts `page` and `limit` query parameters. The por
 - Booking, rescheduling and public availability revalidate generated slots against the doctor's currently active schedule windows. This prevents stale persisted slots from being exposed or accepted after schedule edits. Current times remain UTC-based; clinic timezone/DST support is not complete.
 - Clinical creation and laboratory result changes are audited transactionally. Clinical list reads create redacted access events.
 - Schedule generation rejects impossible calendar dates and ranges longer than 31 inclusive UTC dates.
+
+## Current state (multi-tenant)
+Carepoint is a multi-tenant clinic SaaS: users belong to clinics through memberships, and every clinical, billing and scheduling record is scoped by `clinicId`. See `docs/TENANT_ISOLATION.md`, `docs/DATABASE_MIGRATION.md`, `docs/PRODUCTION_OPERATIONS.md` and the verified status table in `docs/FINAL_DELIVERY_REPORT.md`.
+
+```bash
+cd server && npm ci && npm test      # needs internet once for the in-memory MongoDB binary
+cd client && npm ci && npm test && npm run build
+```
