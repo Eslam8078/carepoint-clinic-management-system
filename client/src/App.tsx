@@ -1,58 +1,61 @@
 import { useEffect, useState } from 'react';
 import { HeartPulse } from 'lucide-react';
-import { api } from './api';
+import { api, refreshSession, setAccessToken, setClinicId, getClinicId, type Membership } from './api';
 import LoginForm from './components/auth/LoginForm';
+import ClinicPicker from './components/auth/ClinicPicker';
 import AdminLayout from './layouts/AdminLayout';
 import RolePortalPage from './pages/portal/RolePortalPage';
 import { applyUiPreferences, readUiPreferences } from './lib/uiPreferences';
+import { applyLang, readLang, type Lang } from './lib/i18n';
 import type { User } from './types';
+
+/** Effective role inside a clinic comes from the membership, not from the global account. */
+export function effectiveRole(user: User, membership: Membership | null): string {
+  if (membership) return membership.role === 'clinic_admin' ? 'admin' : membership.role;
+  return user.role;
+}
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
+  const [memberships, setMemberships] = useState<Membership[]>([]);
+  const [active, setActive] = useState<Membership | null>(null);
   const [checking, setChecking] = useState(true);
+  const [lang, setLang] = useState<Lang>(readLang());
+
+  useEffect(() => { applyUiPreferences(readUiPreferences()); }, []);
+  useEffect(() => { applyLang(lang); }, [lang]);
+
+  const enter = (nextUser: User, list: Membership[]) => {
+    setUser(nextUser); setMemberships(list);
+    const saved = list.find((m) => m.clinicId === getClinicId());
+    const chosen = saved ?? (list.length === 1 ? list[0] : null);
+    setClinicId(chosen?.clinicId ?? null); setActive(chosen);
+  };
 
   useEffect(() => {
-    applyUiPreferences(readUiPreferences());
-  }, []);
-
-  useEffect(() => {
-    const token = sessionStorage.getItem('clinic_token');
-    if (!token) {
-      setChecking(false);
-      return;
-    }
-
-    api<User>('/auth/me')
-      .then(setUser)
-      .catch(() => sessionStorage.removeItem('clinic_token'))
-      .finally(() => setChecking(false));
+    refreshSession().then(async (session) => {
+      if (session) {
+        const me = session.user ?? await api<User>('/auth/me');
+        enter(me, session.memberships);
+      }
+    }).finally(() => setChecking(false));
   }, []);
 
   const logout = async (revokeServerSession = true) => {
-    try {
-      if (revokeServerSession) await api('/auth/logout', { method: 'POST' });
-    } catch {
-      // Always clear the local session even when the API is unreachable.
-    } finally {
-      sessionStorage.removeItem('clinic_token');
-      setUser(null);
-    }
+    try { if (revokeServerSession) await api('/auth/logout', { method: 'POST' }); } catch { /* clear locally anyway */ }
+    finally { setAccessToken(null); setClinicId(null); setActive(null); setMemberships([]); setUser(null); }
   };
 
   if (checking) {
-    return (
-      <div className="boot-screen">
-        <div className="brand-mark"><HeartPulse size={24} /></div>
-        <span>Preparing your workspace…</span>
-      </div>
-    );
+    return <div className="boot-screen"><div className="brand-mark"><HeartPulse size={24} /></div><span>Preparing your workspace…</span></div>;
   }
-
-  if (!user) {
-    return <LoginForm onLogin={(nextUser) => setUser(nextUser)} />;
+  if (!user) return <LoginForm lang={lang} onToggleLang={() => setLang(lang === 'en' ? 'ar' : 'en')} onLogin={enter} />;
+  if (!active && !user.isPlatformAdmin) {
+    return <div className="login-shell"><ClinicPicker lang={lang} memberships={memberships} onPick={(m) => { setClinicId(m.clinicId); setActive(m); }} /></div>;
   }
-
-  return user.role === 'admin'
-    ? <AdminLayout user={user} onLogout={logout} onUserUpdate={setUser} />
-    : <RolePortalPage user={user} onLogout={logout} onUserUpdate={setUser} />;
+  const role = effectiveRole(user, active);
+  const scoped = { ...user, role };
+  return role === 'admin'
+    ? <AdminLayout user={scoped} onLogout={logout} onUserUpdate={setUser} />
+    : <RolePortalPage user={scoped} onLogout={logout} onUserUpdate={setUser} />;
 }

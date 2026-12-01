@@ -1,4 +1,4 @@
-export type User = { id: string; fullName: string; email: string; role: string; phone?: string; preferredLanguage?: 'ar' | 'en' };
+export type User = { id: string; fullName: string; email: string; role: string; phone?: string; preferredLanguage?: 'ar' | 'en'; isPlatformAdmin?: boolean };
 
 export type Dashboard = {
   patients: number;
