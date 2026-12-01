@@ -1,40 +1,47 @@
 name: CI
-
 on:
   push:
-    branches: [main, master]
+    branches: [main]
   pull_request:
-
+permissions:
+  contents: read
 jobs:
   server:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: server
-    env:
-      NODE_ENV: test
-      MONGODB_URI: mongodb://127.0.0.1:27017/carepoint_test
-      JWT_SECRET: carepoint-ci-secret-with-at-least-thirty-two-characters
-      PAYMOB_HMAC_SECRET: carepoint-test-hmac-secret
+    defaults: { run: { working-directory: server } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: npm install --no-audit --no-fund
+        with: { node-version: 22, cache: npm, cache-dependency-path: server/package-lock.json }
+      - run: npm ci
+      - run: npm run lint
       - run: npm run build
+      # Integration tests start their own in-memory MongoDB replica set (mongodb-memory-server).
       - run: npm test
-
+      - run: npm audit --omit=dev --audit-level=high
   client:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: client
+    defaults: { run: { working-directory: client } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: npm install --no-audit --no-fund
-      - run: npm run build
+        with: { node-version: 22, cache: npm, cache-dependency-path: client/package-lock.json }
+      - run: npm ci
+      - run: npm run lint
       - run: npm test
+      - run: npm run build
+      - run: npm audit --omit=dev --audit-level=high
+  docker:
+    runs-on: ubuntu-latest
+    needs: [server, client]
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t carepoint-server ./server
+      - run: docker build -t carepoint-client ./client
+  secret-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: gitleaks/gitleaks-action@v2
+        env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
