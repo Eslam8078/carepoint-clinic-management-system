@@ -38,20 +38,20 @@ export default function ResourcePage({ title, description, endpoint, resource }:
   }, [resource]);
   async function togglePatient(item: any) {
     setBusyId(item._id); setError(''); setNotice('');
-    try { await api(`/admin/manage/patients/${item._id}/status`, { method: 'PATCH', body: JSON.stringify({ isActive: !item.isActive }) }); setNotice(`Patient account ${!item.isActive ? 'activated' : 'deactivated'}.`); await load(); }
+    try { await api(`/admin/manage/patients/${item._id}/status`, { method: 'PATCH', body: JSON.stringify({ isActive: !item.isActive }) }); setNotice((!item.isActive ? tr('Patient account activated.') : tr('Patient account deactivated.'))); await load(); }
     catch (e) { setError(e instanceof Error ? e.message : tr('Unable to update patient')); }
     finally { setBusyId(''); }
   }
   async function toggleDoctor(item: any) {
     const active = !!item.userId?.isActive;
     setBusyId(item._id); setError(''); setNotice('');
-    try { await api(`/admin/manage/doctors/${item._id}/status`, { method: 'PATCH', body: JSON.stringify({ isActive: !active }) }); setNotice(`Doctor account ${!active ? 'activated' : 'deactivated'}.`); await load(); }
+    try { await api(`/admin/manage/doctors/${item._id}/status`, { method: 'PATCH', body: JSON.stringify({ isActive: !active }) }); setNotice((!active ? tr('Doctor account activated.') : tr('Doctor account deactivated.'))); await load(); }
     catch (e) { setError(e instanceof Error ? e.message : tr('Unable to update doctor')); }
     finally { setBusyId(''); }
   }
   async function changeAppointmentStatus(item: any, status: string) {
     setBusyId(item._id); setError(''); setNotice('');
-    try { await api(`/admin/manage/appointments/${item._id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }); setNotice(`Appointment updated to ${tr(status.replaceAll('_',' '))}.`); await load(); }
+    try { await api(`/admin/manage/appointments/${item._id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }); setNotice(`${tr('Appointment updated to')} ${tr(status.replaceAll('_',' '))}.`); await load(); }
     catch (e) { setError(e instanceof Error ? e.message : tr('Unable to update appointment status')); }
     finally { setBusyId(''); }
   }

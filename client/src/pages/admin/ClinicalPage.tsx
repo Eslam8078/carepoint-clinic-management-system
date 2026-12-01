@@ -58,7 +58,7 @@ export default function ClinicalPage() {
   }
   async function moderateReview(id: string, status: 'approved' | 'rejected') {
     setError(''); setNotice('');
-    try { await api(`/clinical/reviews/${id}/moderation`, { method: 'PATCH', body: JSON.stringify({ status }) }); setNotice(`Review ${status}.`); await refresh(); }
+    try { await api(`/clinical/reviews/${id}/moderation`, { method: 'PATCH', body: JSON.stringify({ status }) }); setNotice(`${tr('Review')} ${tr(status)}.`); await refresh(); }
     catch (e) { setError(e instanceof Error ? e.message : tr('Unable to update review')); }
   }
   const tabs = [{ key: 'records', label: tr('Medical records'), Icon: FileText }, { key: 'prescriptions', label: tr('Prescriptions'), Icon: Activity }, { key: 'labs', label: tr('Lab orders'), Icon: FlaskConical }, { key: 'invoices', label: tr('Invoices'), Icon: Receipt }, { key: 'reviews', label: tr('Reviews'), Icon: Activity }];

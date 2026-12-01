@@ -28,12 +28,12 @@ export default function SchedulesPage() {
   }
   async function toggleSchedule(item: ScheduleRow) {
     setBusy(item._id);setError('');setNotice('');
-    try { await api(`/schedules/${item._id}`,{method:'PATCH',body:JSON.stringify({isActive:!item.isActive})});setNotice(`Schedule ${item.isActive?'paused':'activated'}.`);await loadSchedules(); }
+    try { await api(`/schedules/${item._id}`,{method:'PATCH',body:JSON.stringify({isActive:!item.isActive})});setNotice((item.isActive?tr('Schedule paused.'):tr('Schedule activated.')));await loadSchedules(); }
     catch(e){setError(e instanceof Error?e.message:'Unable to update schedule');}finally{setBusy('');}
   }
   async function generateSlots(e: FormEvent) {
     e.preventDefault();setBusy('generate');setError('');setNotice('');
-    try { const result=await api<{generatedCandidates:number;range:{from:string;to:string}}>(`/schedules/doctors/${doctorId}/generate-slots`,{method:'POST',body:JSON.stringify({from,to})});setNotice(`Slot generation completed: ${result.generatedCandidates} candidate time slots processed for ${from} to ${to}. Existing slots are preserved.`); }
+    try { const result=await api<{generatedCandidates:number;range:{from:string;to:string}}>(`/schedules/doctors/${doctorId}/generate-slots`,{method:'POST',body:JSON.stringify({from,to})});setNotice(`${tr('Slot generation completed:')} ${result.generatedCandidates} ${tr('time slots processed for')} ${from} → ${to}. ${tr('Existing slots are preserved.')}`); }
     catch(e){setError(e instanceof Error?e.message:'Unable to generate slots');}finally{setBusy('');}
   }
   return <div className="page simple-page"><div className="page-heading"><div><div className="eyebrow">{tr('SCHEDULING WORKSPACE')}</div><h1>{tr('Doctor schedules')}</h1><p>{tr('Configure weekly working hours and generate bookable appointment slots.')}</p></div><button className="secondary-btn" onClick={loadSchedules}><Activity size={16}/> {tr('Refresh')}</button></div>

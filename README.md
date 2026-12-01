@@ -4,6 +4,45 @@ A full-stack graduation-project application built with React, TypeScript, Node.j
 
 > **Project status:** advanced development/portfolio release. The booking and role-based API foundations plus initial admin data views are implemented. Do not use with real patient data or describe this as a certified clinical system until the release gates in `docs/security.md`, `docs/test-plan.md`, and `docs/deployment.md` are completed and independently verified.
 
+## How the project works (plain English)
+
+**The idea.** CarePoint is a website for clinics. Patients book appointments, doctors manage their visits, and the clinic admin runs the clinic. One installation can serve many clinics. Each clinic only ever sees its own data.
+
+**The three parts.**
+
+| Part | Folder | What it is |
+|---|---|---|
+| Website (frontend) | `client/` | React + TypeScript. Shows the screens and talks to the API. |
+| API (backend) | `server/` | Node.js + Express + TypeScript. Holds all the rules and talks to the database. |
+| Database | MongoDB | Stores users, clinics, doctors, slots, appointments, invoices and so on. |
+
+**Folders you will touch most.**
+
+- `server/src/modules/<feature>/` : one folder per feature (auth, appointments, schedules, clinical, payments, tenancy...). Each has a model (data shape), schemas (input rules), routes (URLs) and sometimes a service (the business logic).
+- `server/src/middleware/authenticate.ts` : checks who is calling and which clinic they belong to.
+- `server/src/test/` : tests that run the real API against a temporary database.
+- `client/src/pages/` : screens. `client/src/components/` : reusable pieces. `client/src/layouts/` : sidebar and top bar.
+- `client/src/lib/i18n.ts` and `ar.ts` : English and Arabic text. `tr('English text')` shows the Arabic text when the language is Arabic.
+- `docs/` : detailed documents (architecture, security, API, testing, deployment).
+- `.github/workflows/` : automatic checks that run on every push.
+
+**What happens when a patient books an appointment.**
+
+1. The patient opens the website and signs in. The API checks the password and returns a short-lived access token, plus a refresh cookie that renews it.
+2. The patient picks a clinic, a doctor and a free time slot in the screen.
+3. The website sends a request to the API with the token and the clinic id.
+4. The API checks the token, checks that the user belongs to that clinic, then checks the input rules.
+5. The booking service reserves the slot inside a database transaction. A unique index makes a double booking impossible even when two people click at the same moment.
+6. The API saves the appointment, creates a notification, and answers. The website shows the result.
+
+**Why it is safe.** Every query is filtered by clinic, so one clinic can never read another clinic's data (tests try this on purpose). Passwords are hashed. Input is validated. Login is rate limited. Secrets live in environment variables, never in the code.
+
+**Run it.** Install Node 20+, then in `server/` run `npm ci` and `npm test`; in `client/` run `npm ci` and `npm test`. The tests need no database set up by hand. For a running copy, see "Run locally" below. A live demo check is available with `node scripts/smoke.mjs <site-url>`.
+
+**How to explain it in an interview (30 seconds).** "CarePoint is a multi-clinic appointment system. React frontend, Express and MongoDB backend. The hard parts I handled are tenant isolation, so each clinic's data is separate, safe double-booking prevention with a transaction and a unique index, and secure login with short-lived tokens and refresh cookies. It supports English and Arabic with right-to-left layout. I tested it with 107 server tests and automated checks on GitHub."
+
+**What is not built yet.** Password reset screen, two-step login (MFA), email verification, private lab file storage and browser end-to-end tests. They are listed honestly in `docs/FINAL_DELIVERY_REPORT.md`.
+
 ## Stack
 
 - **Frontend:** React 18, TypeScript, Vite, React Router, Lucide icons, responsive CSS.

@@ -10,7 +10,7 @@ Date: 2026-12-01. Every number below comes from a command run in the build sandb
 | server: `npm run build` (tests excluded via tsconfig.build.json) | exit 0 |
 | server: `npx vitest run` | 12 files, 107 tests passed |
 | client: `npm run build` | exit 0 |
-| client: `npm test` | 2 files, 9 tests passed |
+| client: `npm test` | 3 files, 12 tests passed (includes the Arabic coverage test) |
 | server: `npm audit --omit=dev` | 0 vulnerabilities (zod upgraded to 4) |
 | client: `npm audit --omit=dev` | 0 vulnerabilities |
 
@@ -30,15 +30,15 @@ Date: 2026-12-01. Every number below comes from a command run in the build sandb
 | Paymob against the real sandbox | Blocked by external dependency | no sandbox credentials available |
 | Single-clinic to multi-tenant migration (backup, migrate, validate, rollback) | Completed and verified on test data | migration.int.test.ts (4 tests); not run on any production data |
 | Frontend: in-memory token, refresh on 401, clinic picker, role from membership | Completed and verified | client app.test.tsx |
-| Frontend Arabic/English and RTL | Partially implemented | login and clinic picker translated, dir/lang switch tested. Dashboard and portal pages are still English only |
+| Frontend Arabic/English and RTL | Completed and verified | every `tr()` string has an Arabic entry (i18n.test.ts), RTL switch tested. Only the Arabic wording itself has not been reviewed by a native speaker |
 | Platform admin UI (create/suspend clinics) | Completed and verified | client app.test.tsx; live deploy not yet click-tested in a browser |
-| Password reset UI | Not implemented | API verified, no screen |
-| Email verification | Not implemented | |
-| MFA | Not implemented | |
-| Private lab file storage | Not implemented | result file URL is only hidden from patients' API responses |
-| Playwright E2E | Not implemented | |
-| Docker images | Implemented but not verified | no Docker in the sandbox; CI job builds them |
-| GitHub Actions CI, CodeQL, Dependabot, gitleaks | Implemented but not verified | not yet run on GitHub |
+| Password reset UI | Not implemented (planned) | API verified, no screen |
+| Email verification | Not implemented (planned) | needs an email service |
+| MFA | Not implemented (planned) | |
+| Private lab file storage | Not implemented (planned) | needs file storage; result file URL is only hidden from patients' API responses |
+| Browser E2E (Playwright) | Not implemented | replaced for now by `scripts/smoke.mjs`: 4 checks pass against the live site (web page, API health, anonymous 401, wrong password 401) |
+| Docker images | Completed and verified (in CI) | GitHub Actions run 46659519054 on 71e8b4b: `docker build` of server and client both succeeded. Docker Compose itself was not run |
+| GitHub Actions CI, CodeQL, gitleaks secret scan | Completed and verified | runs 46659519054 (CI) and 46659518858 (CodeQL) succeeded on 71e8b4b. Dependabot config present, no run seen yet |
 | Backups / monitoring | Partially implemented | JSON backup in migration script only |
 
 ## Known risks

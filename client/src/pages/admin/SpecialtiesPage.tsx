@@ -20,7 +20,7 @@ export default function SpecialtiesPage() {
   }
   async function toggle(item: SpecialtyRow) {
     setBusy(item._id);setError('');setNotice('');
-    try { await api(`/admin/manage/specialties/${item._id}`,{method:'PATCH',body:JSON.stringify({isActive:item.isActive===false})});setNotice(`Specialty ${item.isActive===false?'activated':'deactivated'}.`);await load(); }
+    try { await api(`/admin/manage/specialties/${item._id}`,{method:'PATCH',body:JSON.stringify({isActive:item.isActive===false})});setNotice((item.isActive===false?tr('Specialty activated.'):tr('Specialty deactivated.')));await load(); }
     catch(e){setError(e instanceof Error?e.message:tr('Unable to update specialty'));}finally{setBusy('');}
   }
   return <div className="page simple-page"><div className="page-heading"><div><div className="eyebrow">{tr('CLINIC CONFIGURATION')}</div><h1>{tr('Specialties')}</h1><p>{tr('Maintain the specialties available for doctor profiles and appointment discovery.')}</p></div><button className="secondary-btn" onClick={()=>void load()}><Activity size={16}/> {tr('Refresh')}</button></div>

@@ -19,7 +19,7 @@ export default function PlatformPage({ onLogout }: { onLogout: () => void }) {
     e.preventDefault(); setError(''); setNotice('');
     try {
       await api('/platform/clinics', { method: 'POST', body: JSON.stringify({ name: form.name, slug: form.slug, timezone: form.timezone, admin: { fullName: form.adminName, email: form.adminEmail, password: form.adminPassword } }) });
-      setNotice(`Clinic "${form.name}" created. Its administrator can now sign in.`);
+      setNotice(`${tr('Clinic created:')} ${form.name}. ${tr('Its administrator can now sign in.')}`);
       setForm({ name: '', slug: '', timezone: 'Africa/Cairo', adminName: '', adminEmail: '', adminPassword: '' });
       load();
     } catch (err) { setError(err instanceof Error ? err.message : tr('Could not create clinic')); }
