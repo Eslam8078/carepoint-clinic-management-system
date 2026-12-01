@@ -23,7 +23,12 @@ const schema = z.object({
   PAYMOB_REDIRECTION_URL: z.union([z.string().url(), z.literal('')]).optional(),
 });
 
-const parsed = schema.parse(process.env);
+// Lets platforms keep the DB password in its own secret: put <db_password> in MONGODB_URI and set MONGODB_PASSWORD.
+const rawEnv = { ...process.env };
+if (rawEnv.MONGODB_URI?.includes('<db_password>') && rawEnv.MONGODB_PASSWORD) {
+  rawEnv.MONGODB_URI = rawEnv.MONGODB_URI.replace('<db_password>', encodeURIComponent(rawEnv.MONGODB_PASSWORD));
+}
+const parsed = schema.parse(rawEnv);
 if (parsed.NODE_ENV === 'production') {
   if (!process.env.ADMIN_PASSWORD || process.env.ADMIN_PASSWORD.length < 16 || /replace_with|changeThis/i.test(process.env.ADMIN_PASSWORD)) throw new Error('ADMIN_PASSWORD must be explicitly set to a unique password of at least 16 characters in production');
   if (parsed.ADMIN_EMAIL.toLowerCase() === 'admin@example.com') throw new Error('Set a real administrator email address in production');

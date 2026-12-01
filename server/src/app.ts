@@ -23,6 +23,7 @@ import { clinicRouter, platformRouter } from './modules/tenancy/tenancy.routes.j
 import { requestContext } from './middleware/request-context.js';
 
 export const app = express();
+app.set('trust proxy', 1); // behind Render / Vercel / nginx
 app.disable('x-powered-by');
 app.use(requestContext);
 app.use(helmet({ contentSecurityPolicy: env.NODE_ENV === 'production' ? undefined : false, crossOriginEmbedderPolicy: false }));
