@@ -5,6 +5,8 @@ async function init() {
   const { ensureIndexes } = await import('../dist/config/indexes.js');
   await connectDatabase();
   await ensureIndexes();
+  const { ensurePlatformAdmin } = await import('../dist/bootstrap.js');
+  console.info('Platform admin:', await ensurePlatformAdmin());
 }
 export default async function handler(req, res) {
   try {
