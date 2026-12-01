@@ -51,6 +51,20 @@ describe('role and clinic selection', () => {
   });
 });
 
+describe('platform admin', () => {
+  it('shows the clinic management page to a platform admin with no clinic', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
+      const u = String(url);
+      if (u.endsWith('/auth/refresh')) return json(200, { token: 't', user: { id: '1', fullName: 'Root', email: 'r@x.y', role: 'admin', isPlatformAdmin: true }, memberships: [] });
+      if (u.endsWith('/platform/clinics')) return json(200, [{ _id: 'c1', name: 'Nile Clinic', slug: 'nile', timezone: 'Africa/Cairo', status: 'active' }]);
+      return json(200, []);
+    });
+    render(<App />);
+    await screen.findByText('Nile Clinic');
+    expect(screen.getByText('Create clinic')).toBeTruthy();
+  });
+});
+
 describe('login screen', () => {
   it('shows the sign-in form when there is no session, and toggles Arabic with RTL', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(() => json(401, null));

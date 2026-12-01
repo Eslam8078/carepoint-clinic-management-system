@@ -31,7 +31,7 @@ Date: 2026-12-01. Every number below comes from a command run in the build sandb
 | Single-clinic to multi-tenant migration (backup, migrate, validate, rollback) | Completed and verified on test data | migration.int.test.ts (4 tests); not run on any production data |
 | Frontend: in-memory token, refresh on 401, clinic picker, role from membership | Completed and verified | client app.test.tsx |
 | Frontend Arabic/English and RTL | Partially implemented | login and clinic picker translated, dir/lang switch tested. Dashboard and portal pages are still English only |
-| Platform admin UI | Not implemented | API exists (`/api/v1/platform`), no UI |
+| Platform admin UI (create/suspend clinics) | Completed and verified | client app.test.tsx; live deploy not yet click-tested in a browser |
 | Password reset UI | Not implemented | API verified, no screen |
 | Email verification | Not implemented | |
 | MFA | Not implemented | |

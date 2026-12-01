@@ -4,6 +4,7 @@ import { api, refreshSession, setAccessToken, setClinicId, getClinicId, type Mem
 import LoginForm from './components/auth/LoginForm';
 import ClinicPicker from './components/auth/ClinicPicker';
 import AdminLayout from './layouts/AdminLayout';
+import PlatformPage from './pages/PlatformPage';
 import RolePortalPage from './pages/portal/RolePortalPage';
 import { applyUiPreferences, readUiPreferences } from './lib/uiPreferences';
 import { applyLang, readLang, type Lang } from './lib/i18n';
@@ -50,7 +51,8 @@ export default function App() {
     return <div className="boot-screen"><div className="brand-mark"><HeartPulse size={24} /></div><span>Preparing your workspace…</span></div>;
   }
   if (!user) return <LoginForm lang={lang} onToggleLang={() => setLang(lang === 'en' ? 'ar' : 'en')} onLogin={enter} />;
-  if (!active && !user.isPlatformAdmin) {
+  if (!active && user.isPlatformAdmin) return <PlatformPage onLogout={logout} />;
+  if (!active) {
     return <div className="login-shell"><ClinicPicker lang={lang} memberships={memberships} onPick={(m) => { setClinicId(m.clinicId); setActive(m); }} /></div>;
   }
   const role = effectiveRole(user, active);
