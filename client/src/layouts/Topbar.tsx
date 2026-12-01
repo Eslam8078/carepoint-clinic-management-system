@@ -1,3 +1,5 @@
+import LanguageSwitch from '../components/LanguageSwitch';
+import { tr } from '../lib/i18n';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowUpRight, Bell, CheckCircle2, ChevronDown, ChevronRight, Command, Menu, Search } from 'lucide-react';
@@ -26,7 +28,7 @@ export default function Topbar({ user, onMenu, onLogout }: { user: User; onMenu:
   const navigate = useNavigate();
   const filteredLinks = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return quickLinks.filter(item => !q || `${item.label} ${item.keywords}`.toLowerCase().includes(q)).slice(0, 6);
+    return quickLinks.filter(item => !q || `${tr(item.label)} ${item.label} ${item.keywords}`.toLowerCase().includes(q)).slice(0, 6);
   }, [query]);
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -64,24 +66,24 @@ export default function Topbar({ user, onMenu, onLogout }: { user: User; onMenu:
   }
   useEffect(() => { void loadNotifications(); }, []);
   return <header className="topbar">
-    <button className="icon-btn mobile-menu" onClick={onMenu} aria-label="Open menu"><Menu size={21}/></button>
-    <div className="breadcrumbs"><span>Workspace</span><ChevronRight size={14}/><strong>Carepoint</strong></div>
+    <button className="icon-btn mobile-menu" onClick={onMenu} aria-label={tr('Open menu')}><Menu size={21}/></button>
+    <div className="breadcrumbs"><span>{tr('Workspace')}</span><ChevronRight size={14}/><strong>{tr('Carepoint')}</strong></div>
     <div className="topbar-actions">
       <div className="header-popover-anchor search-anchor">
-        <label className={`search-box ${searchOpen ? 'search-box-active' : ''}`}><Search size={17}/><input id="global-clinic-search" placeholder="Search workspace..." value={query} onFocus={()=>setSearchOpen(true)} onChange={e=>{setQuery(e.target.value);setSearchOpen(true);}}/><kbd><Command size={10}/> K</kbd></label>
-        {searchOpen && <div className="command-menu"><div className="command-menu-title">QUICK NAVIGATION</div>{filteredLinks.map(item=><button type="button" key={item.to} className="command-result" onClick={()=>goTo(item.to)}><span className="command-result-icon"><ArrowUpRight size={14}/></span><span>{item.label}<small>{item.to === '/' ? 'Dashboard' : item.to.slice(1).replaceAll('-', ' ')}</small></span><ChevronRight size={15}/></button>)}{!filteredLinks.length&&<div className="command-empty">No matching pages. Try “appointments” or “reports”.</div>}<div className="command-hint"><kbd>ESC</kbd> to close <span>·</span> <kbd>Ctrl K</kbd> to reopen</div></div>}
+        <label className={`search-box ${searchOpen ? 'search-box-active' : ''}`}><Search size={17}/><input id="global-clinic-search" placeholder={tr('Search workspace...')} value={query} onFocus={()=>setSearchOpen(true)} onChange={e=>{setQuery(e.target.value);setSearchOpen(true);}}/><kbd><Command size={10}/> {tr('K')}</kbd></label>
+        {searchOpen && <div className="command-menu"><div className="command-menu-title">{tr('QUICK NAVIGATION')}</div>{filteredLinks.map(item=><button type="button" key={item.to} className="command-result" onClick={()=>goTo(item.to)}><span className="command-result-icon"><ArrowUpRight size={14}/></span><span>{tr(item.label)}<small>{item.to === '/' ? 'Dashboard' : item.to.slice(1).replaceAll('-', ' ')}</small></span><ChevronRight size={15}/></button>)}{!filteredLinks.length&&<div className="command-empty">{tr('No matching pages. Try “appointments” or “reports”.')}</div>}<div className="command-hint"><kbd>{tr('ESC')}</kbd> {tr('to close')} <span>·</span> <kbd>{tr('Ctrl K')}</kbd> {tr('to reopen')}</div></div>}
       </div>
       <div className="header-popover-anchor">
-        <button className={`icon-btn notification-btn ${notificationsOpen?'notification-active':''}`} aria-label="Notifications" onClick={()=>{const open=!notificationsOpen;setNotificationsOpen(open);setSearchOpen(false);if(open)void loadNotifications();}}><Bell size={19}/>{unreadCount>0&&<i/>}</button>
-        {notificationsOpen&&<div className="notification-menu"><div className="notification-heading"><div><strong>Notifications</strong><small>{unreadCount ? `${unreadCount} unread` : 'You’re all caught up'}</small></div><button type="button" className="text-link" disabled={!unreadCount} onClick={()=>void markAllRead()}>Mark all read</button></div>
+        <button className={`icon-btn notification-btn ${notificationsOpen?'notification-active':''}`} aria-label={tr('Notifications')} onClick={()=>{const open=!notificationsOpen;setNotificationsOpen(open);setSearchOpen(false);if(open)void loadNotifications();}}><Bell size={19}/>{unreadCount>0&&<i/>}</button>
+        {notificationsOpen&&<div className="notification-menu"><div className="notification-heading"><div><strong>{tr('Notifications')}</strong><small>{unreadCount ? `${unreadCount} unread` : 'You’re all caught up'}</small></div><button type="button" className="text-link" disabled={!unreadCount} onClick={()=>void markAllRead()}>{tr('Mark all read')}</button></div>
           {notificationError&&<div className="notification-error">{notificationError}</div>}
-          <div className="notification-list">{notifications.map(item=><button type="button" className={`notification-item ${item.readAt?'is-read':'is-unread'}`} key={item._id} onClick={()=>void markRead(item)}><span className="notification-bullet"><Bell size={14}/></span><span className="notification-copy"><strong>{item.title}</strong><span>{item.message}</span><small>{new Date(item.createdAt).toLocaleString()}</small></span>{!item.readAt&&<i className="unread-dot"/>}</button>)}{!notifications.length&&!notificationError&&<div className="notification-empty"><span className="notification-empty-icon"><CheckCircle2 size={22}/></span><strong>No notifications yet</strong><small>Booking updates will appear here.</small></div>}</div>
-          <button type="button" className="notification-footer" onClick={()=>goTo('/appointments')}>Open appointments <ChevronRight size={14}/></button>
+          <div className="notification-list">{notifications.map(item=><button type="button" className={`notification-item ${item.readAt?'is-read':'is-unread'}`} key={item._id} onClick={()=>void markRead(item)}><span className="notification-bullet"><Bell size={14}/></span><span className="notification-copy"><strong>{item.title}</strong><span>{item.message}</span><small>{new Date(item.createdAt).toLocaleString()}</small></span>{!item.readAt&&<i className="unread-dot"/>}</button>)}{!notifications.length&&!notificationError&&<div className="notification-empty"><span className="notification-empty-icon"><CheckCircle2 size={22}/></span><strong>{tr('No notifications yet')}</strong><small>{tr('Booking updates will appear here.')}</small></div>}</div>
+          <button type="button" className="notification-footer" onClick={()=>goTo('/appointments')}>{tr('Open appointments')} <ChevronRight size={14}/></button>
         </div>}
       </div>
-      <span className="topbar-divider"/>
+      <LanguageSwitch/><span className="topbar-divider"/>
       <button className="top-user" onClick={onLogout}><span className="avatar avatar-purple">{initials(user.fullName)}</span><ChevronDown size={15}/></button>
     </div>
-    {(searchOpen||notificationsOpen)&&<button className="popover-dismiss" aria-label="Close popover" onClick={()=>{setSearchOpen(false);setNotificationsOpen(false);}}/>}
+    {(searchOpen||notificationsOpen)&&<button className="popover-dismiss" aria-label={tr('Close popover')} onClick={()=>{setSearchOpen(false);setNotificationsOpen(false);}}/>}
   </header>;
 }

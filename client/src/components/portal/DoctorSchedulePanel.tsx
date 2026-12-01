@@ -1,3 +1,4 @@
+import { tr } from '../../lib/i18n';
 import { useEffect, useState, type FormEvent } from 'react';
 import { CalendarClock, Plus, RefreshCw } from 'lucide-react';
 import { api } from '../../api';
@@ -48,15 +49,15 @@ export default function DoctorSchedulePanel() {
   }
 
   return <section className="panel settings-card doctor-schedule-panel">
-    <div className="settings-card-head"><span className="settings-icon"><CalendarClock size={18}/></span><div><h2>Working schedule</h2><p>Manage your weekly working-hour blocks. Overlapping active blocks are rejected.</p></div><button type="button" className="icon-btn" aria-label="Refresh schedule" onClick={()=>void refresh()}><RefreshCw size={16}/></button></div>
+    <div className="settings-card-head"><span className="settings-icon"><CalendarClock size={18}/></span><div><h2>{tr('Working schedule')}</h2><p>{tr('Manage your weekly working-hour blocks. Overlapping active blocks are rejected.')}</p></div><button type="button" className="icon-btn" aria-label={tr('Refresh schedule')} onClick={()=>void refresh()}><RefreshCw size={16}/></button></div>
     <form className="doctor-schedule-form" onSubmit={addSchedule}>
-      <label>Day<select value={dayOfWeek} onChange={e=>setDayOfWeek(Number(e.target.value))}>{days.map((day,index)=><option key={day} value={index}>{day}</option>)}</select></label>
-      <label>Start<input type="time" value={startTime} onChange={e=>setStartTime(e.target.value)} required/></label>
-      <label>End<input type="time" value={endTime} onChange={e=>setEndTime(e.target.value)} required/></label>
-      <label>Slot length<select value={slotDurationMinutes} onChange={e=>setSlotDurationMinutes(Number(e.target.value))}><option value={15}>15 minutes</option><option value={20}>20 minutes</option><option value={30}>30 minutes</option><option value={45}>45 minutes</option><option value={60}>60 minutes</option></select></label>
-      <button className="primary-btn" disabled={busy || !doctorId}><Plus size={16}/> Add hours</button>
+      <label>{tr('Day')}<select value={dayOfWeek} onChange={e=>setDayOfWeek(Number(e.target.value))}>{days.map((day,index)=><option key={day} value={index}>{tr(day)}</option>)}</select></label>
+      <label>{tr('Start')}<input type="time" value={startTime} onChange={e=>setStartTime(e.target.value)} required/></label>
+      <label>{tr('End')}<input type="time" value={endTime} onChange={e=>setEndTime(e.target.value)} required/></label>
+      <label>{tr('Slot length')}<select value={slotDurationMinutes} onChange={e=>setSlotDurationMinutes(Number(e.target.value))}><option value={15}>{tr('15 minutes')}</option><option value={20}>{tr('20 minutes')}</option><option value={30}>{tr('30 minutes')}</option><option value={45}>{tr('45 minutes')}</option><option value={60}>{tr('60 minutes')}</option></select></label>
+      <button className="primary-btn" disabled={busy || !doctorId}><Plus size={16}/> {tr('Add hours')}</button>
     </form>
-    {schedules.length ? <div className="doctor-schedule-list">{schedules.map(item=><div className="doctor-schedule-row" key={item._id}><div><strong>{days[item.dayOfWeek]}</strong><span>{item.startTime}–{item.endTime} · {item.slotDurationMinutes} min</span></div><button className="secondary-btn" type="button" disabled={busy} onClick={()=>void toggle(item)}>{item.isActive ? 'Pause' : 'Activate'}</button><span className={`status ${item.isActive?'status-confirmed':'status-cancelled'}`}>{item.isActive?'Active':'Paused'}</span></div>)}</div> : <div className="empty-state">No weekly working hours have been configured.</div>}
+    {schedules.length ? <div className="doctor-schedule-list">{schedules.map(item=><div className="doctor-schedule-row" key={item._id}><div><strong>{tr(days[item.dayOfWeek])}</strong><span>{item.startTime}–{item.endTime} · {item.slotDurationMinutes} min</span></div><button className="secondary-btn" type="button" disabled={busy} onClick={()=>void toggle(item)}>{item.isActive ? 'Pause' : 'Activate'}</button><span className={`status ${item.isActive?'status-confirmed':'status-cancelled'}`}>{item.isActive?'Active':'Paused'}</span></div>)}</div> : <div className="empty-state">{tr('No weekly working hours have been configured.')}</div>}
     {error && <div className="notice error-box" role="alert">{error}</div>}{notice && <div className="notice success-notice" role="status">{notice}</div>}
   </section>;
 }

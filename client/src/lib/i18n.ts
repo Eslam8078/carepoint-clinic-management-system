@@ -17,8 +17,16 @@ const dict = {
 } as const;
 export type Key = keyof typeof dict.en;
 export const t = (lang: Lang, key: Key): string => dict[lang][key];
+import { AR } from './ar';
+let current: Lang = (() => { try { return localStorage.getItem('carepoint_lang') === 'ar' ? 'ar' : 'en'; } catch { return 'en'; } })();
+const listeners = new Set<() => void>();
+/** Translate an English UI string. Falls back to the English text when no Arabic entry exists. */
+export function tr(en: string): string { return current === 'ar' ? (AR[en] ?? en) : en; }
+export function getLang(): Lang { return current; }
+export function subscribeLang(fn: () => void) { listeners.add(fn); return () => { listeners.delete(fn); }; }
 export function readLang(): Lang { try { return localStorage.getItem('carepoint_lang') === 'ar' ? 'ar' : 'en'; } catch { return 'en'; } }
 export function applyLang(lang: Lang) {
+  current = lang; listeners.forEach((f) => f());
   try { localStorage.setItem('carepoint_lang', lang); } catch { /* ignore */ }
   document.documentElement.lang = lang;
   document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';

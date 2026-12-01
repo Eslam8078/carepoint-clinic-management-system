@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { HeartPulse } from 'lucide-react';
 import { api, refreshSession, setAccessToken, setClinicId, getClinicId, type Membership } from './api';
 import LoginForm from './components/auth/LoginForm';
@@ -7,7 +7,7 @@ import AdminLayout from './layouts/AdminLayout';
 import PlatformPage from './pages/PlatformPage';
 import RolePortalPage from './pages/portal/RolePortalPage';
 import { applyUiPreferences, readUiPreferences } from './lib/uiPreferences';
-import { applyLang, readLang, type Lang } from './lib/i18n';
+import { applyLang, getLang, subscribeLang, tr, type Lang } from './lib/i18n';
 import type { User } from './types';
 
 /** Effective role inside a clinic comes from the membership, not from the global account. */
@@ -21,10 +21,10 @@ export default function App() {
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [active, setActive] = useState<Membership | null>(null);
   const [checking, setChecking] = useState(true);
-  const [lang, setLang] = useState<Lang>(readLang());
+  const lang: Lang = useSyncExternalStore(subscribeLang, getLang);
 
   useEffect(() => { applyUiPreferences(readUiPreferences()); }, []);
-  useEffect(() => { applyLang(lang); }, [lang]);
+  useEffect(() => { applyLang(getLang()); }, []);
 
   const enter = (nextUser: User, list: Membership[]) => {
     setUser(nextUser); setMemberships(list);
@@ -48,16 +48,16 @@ export default function App() {
   };
 
   if (checking) {
-    return <div className="boot-screen"><div className="brand-mark"><HeartPulse size={24} /></div><span>Preparing your workspace…</span></div>;
+    return <div className="boot-screen"><div className="brand-mark"><HeartPulse size={24} /></div><span>{tr('Preparing your workspace…')}</span></div>;
   }
-  if (!user) return <LoginForm lang={lang} onToggleLang={() => setLang(lang === 'en' ? 'ar' : 'en')} onLogin={enter} />;
-  if (!active && user.isPlatformAdmin) return <PlatformPage onLogout={logout} />;
+  if (!user) return <LoginForm lang={lang} onToggleLang={() => applyLang(lang === 'en' ? 'ar' : 'en')} onLogin={enter} />;
+  if (!active && user.isPlatformAdmin) return <PlatformPage key={lang} onLogout={logout} />;
   if (!active) {
     return <div className="login-shell"><ClinicPicker lang={lang} memberships={memberships} onPick={(m) => { setClinicId(m.clinicId); setActive(m); }} /></div>;
   }
   const role = effectiveRole(user, active);
   const scoped = { ...user, role };
   return role === 'admin'
-    ? <AdminLayout user={scoped} onLogout={logout} onUserUpdate={setUser} />
-    : <RolePortalPage user={scoped} onLogout={logout} onUserUpdate={setUser} />;
+    ? <AdminLayout key={lang} user={scoped} onLogout={logout} onUserUpdate={setUser} />
+    : <RolePortalPage key={lang} user={scoped} onLogout={logout} onUserUpdate={setUser} />;
 }

@@ -1,3 +1,4 @@
+import { tr } from '../lib/i18n';
 import { NavLink } from 'react-router-dom';
 import { ChevronDown, ChevronRight, CircleHelp, HeartPulse, LayoutDashboard, LogOut, Settings2, Stethoscope, Users, CalendarDays, Activity } from 'lucide-react';
 import { initials } from '../lib/identity';
@@ -17,17 +18,17 @@ const navItems = [
 
 export default function Sidebar({ user, onLogout, mobileOpen, closeMobile }: { user: User; onLogout: () => void; mobileOpen: boolean; closeMobile: () => void }) {
   return <>
-    {mobileOpen && <button className="mobile-scrim" onClick={closeMobile} aria-label="Close navigation"/>}
+    {mobileOpen && <button className="mobile-scrim" onClick={closeMobile} aria-label={tr('Close navigation')}/>}
     <aside className={`sidebar ${mobileOpen ? 'sidebar-open' : ''}`}>
       <div className="brand"><div className="brand-mark"><HeartPulse size={22}/></div><span>carepoint<span className="brand-dot">.</span></span></div>
-      <div className="workspace-switch"><div className="workspace-icon"><Stethoscope size={17}/></div><div><strong>Downtown Clinic</strong><small>Clinic workspace</small></div><ChevronDown size={15} className="subtle-icon"/></div>
-      <div className="nav-caption">WORKSPACE</div>
-      <nav className="nav-list">{navItems.map(item => <NavLink key={item.to} to={item.to} end={item.end} onClick={closeMobile} className={({isActive})=>`nav-link ${isActive?'active':''}`}><item.icon size={18}/><span>{item.label}</span></NavLink>)}</nav>
-      <div className="nav-caption nav-caption-bottom">PREFERENCES</div>
-      <NavLink to="/settings" onClick={closeMobile} className={({isActive})=>`nav-link ${isActive?'active':''}`}><Settings2 size={18}/><span>Settings</span></NavLink>
+      <div className="workspace-switch"><div className="workspace-icon"><Stethoscope size={17}/></div><div><strong>{tr('Downtown Clinic')}</strong><small>{tr('Clinic workspace')}</small></div><ChevronDown size={15} className="subtle-icon"/></div>
+      <div className="nav-caption">{tr('WORKSPACE')}</div>
+      <nav className="nav-list">{navItems.map(item => <NavLink key={item.to} to={item.to} end={item.end} onClick={closeMobile} className={({isActive})=>`nav-link ${isActive?'active':''}`}><item.icon size={18}/><span>{tr(item.label)}</span></NavLink>)}</nav>
+      <div className="nav-caption nav-caption-bottom">{tr('PREFERENCES')}</div>
+      <NavLink to="/settings" onClick={closeMobile} className={({isActive})=>`nav-link ${isActive?'active':''}`}><Settings2 size={18}/><span>{tr('Settings')}</span></NavLink>
       <div className="sidebar-bottom">
-        <div className="help-card"><div className="help-icon"><CircleHelp size={17}/></div><div><strong>Need a hand?</strong><small>Visit the help centre</small></div><ChevronRight size={16}/></div>
-        <div className="profile-row"><div className="avatar avatar-purple">{initials(user.fullName)}</div><div className="profile-copy"><strong>{user.fullName}</strong><small>{user.role}</small></div><button className="icon-btn" onClick={onLogout} title="Sign out" aria-label="Sign out"><LogOut size={17}/></button></div>
+        <div className="help-card"><div className="help-icon"><CircleHelp size={17}/></div><div><strong>{tr('Need a hand?')}</strong><small>{tr('Visit the help centre')}</small></div><ChevronRight size={16}/></div>
+        <div className="profile-row"><div className="avatar avatar-purple">{initials(user.fullName)}</div><div className="profile-copy"><strong>{user.fullName}</strong><small>{user.role}</small></div><button className="icon-btn" onClick={onLogout} title={tr('Sign out')} aria-label={tr('Sign out')}><LogOut size={17}/></button></div>
       </div>
     </aside>
   </>;
