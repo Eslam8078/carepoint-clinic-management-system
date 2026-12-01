@@ -124,7 +124,7 @@ authRouter.patch('/me/password', authenticate, asyncHandler(async (req, res) => 
   const session = await mongoose.startSession();
   try {
     await session.withTransaction(async () => {
-      const user = await User.findById(req.auth!.userId).select('+passwordHash tokenVersion').session(session);
+      const user = await User.findById(req.auth!.userId).select('+passwordHash').session(session);
       if (!user || !user.isActive) throw new HttpError(404, 'Account not found');
       if (!(await bcrypt.compare(input.currentPassword, user.passwordHash))) throw new HttpError(400, 'Current password is incorrect');
       user.passwordHash = await bcrypt.hash(input.newPassword, 12);

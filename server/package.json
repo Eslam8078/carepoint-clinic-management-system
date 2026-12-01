@@ -10,7 +10,10 @@
     "test": "vitest run",
     "seed:admin": "tsx src/seedAdmin.ts",
     "seed:demo": "tsx src/seedDemo.ts",
-    "db:indexes": "tsx src/createIndexes.ts"
+    "db:indexes": "tsx src/createIndexes.ts",
+    "migrate": "tsx src/migrate.ts",
+    "seed:platform-admin": "tsx src/seedAdmin.ts",
+    "lint": "tsc --noEmit"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

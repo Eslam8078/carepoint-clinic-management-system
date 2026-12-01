@@ -6,11 +6,18 @@ import { TimeSlot } from '../modules/appointments/slot.model.js';
 import { Appointment } from '../modules/appointments/appointment.model.js';
 import { Notification } from '../modules/notifications/notification.model.js';
 import { MedicalRecord, Prescription, Invoice, LabOrder, AuditLog, DoctorReview } from '../modules/clinical/clinical.models.js';
+import { Clinic, ClinicBranch, ClinicMembership } from '../modules/tenancy/tenancy.models.js';
+import { RefreshSession, PasswordReset } from '../modules/auth/session.model.js';
 import { PaymentAttempt } from '../modules/payments/payment.model.js';
 
 
 export async function ensureIndexes() {
   await User.createIndexes();
+  await Clinic.createIndexes();
+  await ClinicBranch.createIndexes();
+  await ClinicMembership.createIndexes();
+  await RefreshSession.createIndexes();
+  await PasswordReset.createIndexes();
   await Doctor.createIndexes();
   await Specialty.createIndexes();
   await DoctorSchedule.createIndexes();
