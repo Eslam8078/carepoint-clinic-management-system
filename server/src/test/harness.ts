@@ -67,3 +67,12 @@ export const as = (token: string, clinicId?: unknown) => {
   if (clinicId) h['X-Clinic-Id'] = String(clinicId);
   return h;
 };
+
+import { createHmac } from 'node:crypto';
+const hmacFields = ['amount_cents', 'created_at', 'currency', 'error_occured', 'has_parent_transaction', 'id', 'integration_id', 'is_3d_secure', 'is_auth', 'is_capture', 'is_refunded', 'is_standalone_payment', 'is_voided', 'order.id', 'owner', 'pending', 'source_data.pan', 'source_data.sub_type', 'source_data.type', 'success'];
+/** Signs a Paymob transaction object the way Paymob does (concatenated fields, HMAC-SHA512) for webhook tests. */
+export function signPaymob(tx: Record<string, any>, secret = process.env.PAYMOB_HMAC_SECRET!) {
+  const read = (path: string) => path.split('.').reduce<any>((v, k) => (v && typeof v === 'object' ? v[k] : undefined), tx);
+  const msg = hmacFields.map((f) => { const v = read(f); return typeof v === 'boolean' ? String(v) : v == null ? '' : String(v); }).join('');
+  return createHmac('sha512', secret).update(msg).digest('hex');
+}
