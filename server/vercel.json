@@ -13,5 +13,11 @@
       "destination": "/api/index"
     }
   ],
-  "outputDirectory": "public"
+  "outputDirectory": "public",
+  "crons": [
+    {
+      "path": "/api/v1/internal/reminders/run",
+      "schedule": "0 * * * *"
+    }
+  ]
 }

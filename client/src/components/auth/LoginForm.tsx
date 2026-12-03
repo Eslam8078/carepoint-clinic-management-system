@@ -31,7 +31,7 @@ export default function LoginForm({ onLogin, lang = 'en', onToggleLang }: { onLo
       <form onSubmit={submit} className="login-form">
         {registerMode && <label>{t(lang,'fullName')}<input type="text" autoComplete="name" value={fullName} onChange={e=>setFullName(e.target.value)} minLength={2} maxLength={100} required /></label>}
         <label>{t(lang,'email')}<input type="email" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} required /></label>
-        {registerMode && <label>Phone number (optional)<input type="tel" autoComplete="tel" value={phone} onChange={e=>setPhone(e.target.value)} maxLength={30} /></label>}
+        {registerMode && <label>{tr('Phone number (optional)')}<input type="tel" autoComplete="tel" value={phone} onChange={e=>setPhone(e.target.value)} maxLength={30} /></label>}
         <label>{t(lang,'password')}<input type="password" autoComplete={registerMode ? 'new-password' : 'current-password'} value={password} onChange={e=>setPassword(e.target.value)} minLength={registerMode ? 12 : 1} maxLength={128} required /></label>
         {registerMode && <small className="muted">{tr('Use at least 12 characters for your password.')}</small>}
         {error && <div className="error-box" role="alert">{error}</div>}

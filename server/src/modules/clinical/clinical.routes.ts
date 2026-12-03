@@ -34,6 +34,32 @@ async function writeAudit(clinicId: unknown, actorId: string, action: string, re
   await AuditLog.create({ clinicId, actorId, action, resource, resourceId, patientId, details, ipAddress });
 }
 
+clinicalRouter.get('/timeline', authorize('patient'), asyncHandler(async (req, res) => {
+  const clinicId = clinicIdOf(req);
+  const patientId = req.auth!.userId;
+  const [appointments, records, prescriptions, labOrders] = await Promise.all([
+    Appointment.find({ clinicId, patientId }).select('startAt status reason doctorId').populate({ path: 'doctorId', select: 'userId', populate: { path: 'userId', select: 'fullName' } }).sort({ startAt: -1 }).limit(100).lean(),
+    MedicalRecord.find({ clinicId, patientId }).select('diagnosis symptoms createdAt').sort({ createdAt: -1 }).limit(100).lean(),
+    Prescription.find({ clinicId, patientId }).select('items createdAt').sort({ createdAt: -1 }).limit(100).lean(),
+    LabOrder.find({ clinicId, patientId }).select('tests status resultSummary createdAt').sort({ createdAt: -1 }).limit(100).lean(),
+  ]);
+  type Entry = { id: string; type: 'appointment' | 'record' | 'prescription' | 'lab'; at: Date; title: string; subtitle?: string; status?: string };
+  const entries: Entry[] = [];
+  for (const a of appointments) {
+    const doctor = a.doctorId as unknown as { userId?: { fullName?: string } } | null;
+    entries.push({ id: String(a._id), type: 'appointment', at: a.startAt as Date, title: doctor?.userId?.fullName ?? 'Doctor', subtitle: a.reason || undefined, status: a.status as string });
+  }
+  for (const r of records) entries.push({ id: String(r._id), type: 'record', at: r.createdAt as Date, title: r.diagnosis, subtitle: (r.symptoms as string) || undefined });
+  for (const p of prescriptions) {
+    const items = (p.items ?? []) as Array<{ medication: string; dosage: string }>;
+    entries.push({ id: String(p._id), type: 'prescription', at: p.createdAt as Date, title: items.map((item) => item.medication).join(', ') || 'Prescription', subtitle: items.map((item) => `${item.medication} ${item.dosage}`).join(' · ') });
+  }
+  for (const l of labOrders) entries.push({ id: String(l._id), type: 'lab', at: l.createdAt as Date, title: (l.tests ?? []).map((t: { name: string }) => t.name).join(', ') || 'Lab test', subtitle: (l.resultSummary as string) || undefined, status: l.status as string });
+  entries.sort((a, b) => b.at.getTime() - a.at.getTime());
+  await writeAudit(clinicId, patientId, 'list', 'patient_timeline', 'collection', patientId, { count: entries.length }, req.ip);
+  res.json({ data: entries.slice(0, 100) });
+}));
+
 clinicalRouter.get('/records', asyncHandler(async (req, res) => {
   const filter: Record<string, unknown> = { clinicId: clinicIdOf(req) };
   if (req.auth!.role === 'patient') filter.patientId = req.auth!.userId;

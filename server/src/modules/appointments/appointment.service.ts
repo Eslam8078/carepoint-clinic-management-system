@@ -25,7 +25,7 @@ export async function book(ctx: TenantCtx, patientId: string, timeSlotId: string
   const slot = await TimeSlot.findOne({ _id: timeSlotId, clinicId: ctx.clinicId }).lean();
   if (!slot) throw new HttpError(404, 'Appointment slot was not found');
   if (slot.startAt <= new Date()) throw new HttpError(409, 'This appointment time has passed');
-  const intake = await validateAnswers(ctx.clinicId, slot.doctorId, intakeAnswers);
+  const intake = await validateAnswers(ctx.clinicId, slot.doctorId, intakeAnswers, reason);
 
   const session = await mongoose.startSession();
   try {
@@ -51,7 +51,9 @@ export async function book(ctx: TenantCtx, patientId: string, timeSlotId: string
         startAt: reserved.startAt,
         endAt: reserved.endAt,
         reason,
-        intakeAnswers: intake,
+        intakeAnswers: intake.answers,
+        intakeSummary: intake.summary,
+        redFlags: intake.redFlags,
         status: 'confirmed',
       }], { session });
       const linked = await TimeSlot.updateOne({ _id: reserved._id, clinicId: ctx.clinicId, status: 'booked' }, { $set: { appointmentId: created._id } }, { session });

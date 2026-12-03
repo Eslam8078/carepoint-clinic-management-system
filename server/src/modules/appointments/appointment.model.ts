@@ -9,6 +9,10 @@ const appointmentSchema = new Schema({
   reason: { type: String, trim: true, maxlength: 500 },
   status: { type: String, enum: ['confirmed', 'checked_in', 'in_progress', 'completed', 'cancelled', 'no_show'], default: 'confirmed', required: true },
   intakeAnswers: [{ _id: false, questionId: { type: Schema.Types.ObjectId, ref: 'IntakeQuestion' }, question: { type: String, maxlength: 300 }, answers: [{ type: String, maxlength: 120 }] }],
+  intakeSummary: { type: String, maxlength: 1500 },
+  redFlags: [{ _id: false, question: { type: String, maxlength: 300 }, answer: { type: String, maxlength: 120 } }],
+  reminderSentAt: Date,
+  reminderChannel: { type: String, enum: ['email'] },
   cancelledAt: Date,
   cancellationReason: { type: String, trim: true, maxlength: 500 },
 }, { timestamps: true, versionKey: false });

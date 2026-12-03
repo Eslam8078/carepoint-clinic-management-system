@@ -5,6 +5,8 @@ const intakeQuestionSchema = new Schema({
   specialtyId: { type: Schema.Types.ObjectId, ref: 'Specialty', required: true },
   text: { type: String, required: true, trim: true, maxlength: 300 },
   options: { type: [{ type: String, trim: true, maxlength: 120 }], validate: (v: string[]) => v.length >= 2 && v.length <= 10 },
+  /** Options that should alert the doctor (a subset of options). */
+  redFlagOptions: { type: [{ type: String, trim: true, maxlength: 120 }], default: [] },
   allowMultiple: { type: Boolean, default: false },
   required: { type: Boolean, default: false },
   order: { type: Number, default: 0 },

@@ -40,7 +40,7 @@ export default function PlatformPage({ onLogout }: { onLogout: () => void }) {
         <div className="panel-heading"><div><h2>{tr('New clinic')}</h2></div></div>
         <form className="login-form" onSubmit={create}>
           <label>{tr('Clinic name')}<input value={form.name} onChange={set('name')} minLength={2} maxLength={120} required /></label>
-          <label>Slug (letters, numbers, hyphens)<input value={form.slug} onChange={set('slug')} pattern="[a-z0-9]([a-z0-9\-]*[a-z0-9])?" required /></label>
+          <label>{tr('Slug (letters, numbers, hyphens)')}<input value={form.slug} onChange={set('slug')} pattern="[a-z0-9]([a-z0-9\-]*[a-z0-9])?" required /></label>
           <label>{tr('Timezone')}<input value={form.timezone} onChange={set('timezone')} required /></label>
           <label>{tr('Administrator full name')}<input value={form.adminName} onChange={set('adminName')} minLength={2} required /></label>
           <label>{tr('Administrator email')}<input type="email" value={form.adminEmail} onChange={set('adminEmail')} required /></label>

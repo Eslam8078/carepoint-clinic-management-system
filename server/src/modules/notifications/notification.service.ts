@@ -9,7 +9,7 @@ export type AppointmentNotificationEvent = 'booked' | 'cancelled' | 'rescheduled
 
 export async function notifyAppointmentParties(appointmentId: string, event: AppointmentNotificationEvent, actorUserId?: string) {
   try {
-    const appointment = await Appointment.findById(appointmentId).select('clinicId patientId doctorId startAt status').lean();
+    const appointment = await Appointment.findById(appointmentId).select('clinicId patientId doctorId startAt status redFlags').lean();
     if (!appointment) return;
     const doctor = await Doctor.findById(appointment.doctorId).select('userId').lean();
     const clinic = await Clinic.findById(appointment.clinicId).select('timezone').lean();
@@ -31,6 +31,11 @@ export async function notifyAppointmentParties(appointmentId: string, event: App
     } else {
       recipients.push({ userId: patientId, title: 'Appointment updated', message: `Your appointment status is now ${appointment.status.replaceAll('_', ' ')}.` });
       if (doctorUserId) recipients.push({ userId: doctorUserId, title: 'Appointment updated', message: `Appointment status changed to ${appointment.status.replaceAll('_', ' ')}.` });
+    }
+
+    if (event === 'booked' && doctorUserId && appointment.redFlags?.length) {
+      const detail = appointment.redFlags.map((f) => f.answer).join('; ').slice(0, 200);
+      await Notification.create({ userId: doctorUserId, title: 'Red-flag alert', message: `A booking for ${date} (clinic time) has serious intake answers: ${detail}`, clinicId: appointment.clinicId, type: 'appointment_red_flag', entityType: 'appointment', entityId: appointment._id });
     }
 
     const unique = new Map<string, typeof recipients[number]>();

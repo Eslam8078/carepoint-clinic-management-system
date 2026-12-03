@@ -6,13 +6,15 @@ export const createIntakeQuestionSchema = z.object({
   specialtyId: objectId,
   text: z.string().trim().min(3).max(300),
   options,
+  redFlagOptions: z.array(z.string().trim().min(1).max(120)).max(10).optional(),
   allowMultiple: z.boolean().optional(),
   required: z.boolean().optional(),
   order: z.number().int().min(0).max(1000).optional(),
-}).strict();
+}).strict().refine((v) => !v.redFlagOptions || v.redFlagOptions.every((o) => v.options.includes(o)), { message: 'Red-flag options must be among the answer options', path: ['redFlagOptions'] });
 export const updateIntakeQuestionSchema = z.object({
   text: z.string().trim().min(3).max(300),
   options,
+  redFlagOptions: z.array(z.string().trim().min(1).max(120)).max(10),
   allowMultiple: z.boolean(),
   required: z.boolean(),
   order: z.number().int().min(0).max(1000),

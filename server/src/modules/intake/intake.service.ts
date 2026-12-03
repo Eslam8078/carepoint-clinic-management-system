@@ -1,5 +1,6 @@
 import { Doctor } from '../doctors/doctor.model.js';
 import { IntakeQuestion } from './intake.model.js';
+import { buildSummary, detectRedFlags } from './triage.js';
 import { HttpError } from '../../utils/httpError.js';
 
 /** Active questions for every specialty the doctor practises, in display order. */
@@ -15,7 +16,7 @@ export interface StoredAnswer { questionId: unknown; question: string; answers: 
  * Checks the patient's answers against the doctor's current questions and returns the
  * snapshot saved on the appointment (question text is copied so later edits never change a past visit).
  */
-export async function validateAnswers(clinicId: string, doctorId: unknown, submitted: { questionId: string; answers: string[] }[] = []): Promise<StoredAnswer[]> {
+export async function validateAnswers(clinicId: string, doctorId: unknown, submitted: { questionId: string; answers: string[] }[] = [], reason?: string) {
   const questions = await questionsForDoctor(clinicId, doctorId);
   const byId = new Map(questions.map((q) => [String(q._id), q]));
   const seen = new Set<string>();
@@ -33,5 +34,7 @@ export async function validateAnswers(clinicId: string, doctorId: unknown, submi
   const missing = questions.find((q) => q.required && !seen.has(String(q._id)));
   if (missing) throw new HttpError(400, `Please answer: ${missing.text}`);
   // keep the clinic's display order
-  return questions.filter((q) => seen.has(String(q._id))).map((q) => result.find((r) => String(r.questionId) === String(q._id))!);
+  const ordered = questions.filter((q) => seen.has(String(q._id))).map((q) => result.find((r) => String(r.questionId) === String(q._id))!);
+  const redFlags = detectRedFlags(questions, ordered);
+  return { answers: ordered as StoredAnswer[], redFlags, summary: ordered.length || reason ? buildSummary(reason, ordered, redFlags) : undefined };
 }

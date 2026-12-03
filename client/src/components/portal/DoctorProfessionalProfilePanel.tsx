@@ -48,7 +48,7 @@ export default function DoctorProfessionalProfilePanel() {
     {profile && <p className="muted">{tr('Specialties:')} {profile.specialtyIds?.map(item => item.name).filter(Boolean).join(', ') || 'Managed by the clinic administrator'}</p>}
     <form className="profile-form" onSubmit={save}>
       <label>{tr('Professional biography')}<textarea value={bio} onChange={e=>setBio(e.target.value)} maxLength={2000} rows={4}/></label>
-      <label>Appointment duration (minutes)<input type="number" min={10} max={180} step={5} value={duration} onChange={e=>setDuration(Number(e.target.value))} required/></label>
+      <label>{tr('Appointment duration (minutes)')}<input type="number" min={10} max={180} step={5} value={duration} onChange={e=>setDuration(Number(e.target.value))} required/></label>
       <button className="primary-btn" disabled={busy || !profile}><Save size={16}/> {busy ? tr('Saving…') : tr('Save professional profile')}</button>
     </form>
     {error && <div className="notice error-box" role="alert">{error}</div>}

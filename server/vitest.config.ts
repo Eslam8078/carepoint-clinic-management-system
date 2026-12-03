@@ -8,6 +8,7 @@ export default defineConfig({
       NODE_ENV: 'test',
       JWT_SECRET: 'carepoint-test-secret-with-at-least-thirty-two-characters',
       MONGODB_URI: 'mongodb://127.0.0.1:27017/unused',
+      CRON_SECRET: 'carepoint-test-cron-secret-0123456789',
       // Fake, test-only values. No call is ever made to Paymob from the automated tests.
       PAYMOB_SECRET_KEY: 'test_secret_key_not_real',
       PAYMOB_PUBLIC_KEY: 'test_public_key_not_real',

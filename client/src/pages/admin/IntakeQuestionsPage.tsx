@@ -4,7 +4,7 @@ import { Activity, Check } from 'lucide-react';
 import { api } from '../../api';
 import type { SpecialtyRow } from '../../types';
 
-type Row = { _id: string; text: string; options: string[]; allowMultiple: boolean; required: boolean; isActive: boolean; specialtyId?: { _id: string; name: string } };
+type Row = { _id: string; text: string; options: string[]; redFlagOptions?: string[]; allowMultiple: boolean; required: boolean; isActive: boolean; specialtyId?: { _id: string; name: string } };
 
 export default function IntakeQuestionsPage() {
   const [items, setItems] = useState<Row[]>([]);
@@ -13,6 +13,7 @@ export default function IntakeQuestionsPage() {
   const [text, setText] = useState('');
   const [optionsText, setOptionsText] = useState('');
   const [allowMultiple, setAllowMultiple] = useState(false);
+  const [redFlagOptions, setRedFlagOptions] = useState<string[]>([]);
   const [required, setRequired] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -25,8 +26,8 @@ export default function IntakeQuestionsPage() {
     e.preventDefault(); setBusy('create'); setError(''); setNotice('');
     const options = optionsText.split('\n').map(o => o.trim()).filter(Boolean);
     try {
-      await api('/intake/admin/questions', { method: 'POST', body: JSON.stringify({ specialtyId, text, options, allowMultiple, required, order: items.length + 1 }) });
-      setText(''); setOptionsText(''); setAllowMultiple(false); setRequired(false); setNotice(tr('Question added.')); await load();
+      await api('/intake/admin/questions', { method: 'POST', body: JSON.stringify({ specialtyId, text, options, redFlagOptions: redFlagOptions.filter(o => options.includes(o)), allowMultiple, required, order: items.length + 1 }) });
+      setText(''); setOptionsText(''); setAllowMultiple(false); setRequired(false); setRedFlagOptions([]); setNotice(tr('Question added.')); await load();
     } catch (err) { setError(err instanceof Error ? err.message : tr('Unable to save the question')); } finally { setBusy(''); }
   }
   async function toggle(item: Row) {
@@ -48,10 +49,11 @@ export default function IntakeQuestionsPage() {
         <label className="form-wide">{tr('Answer options')}<textarea rows={4} value={optionsText} onChange={e => setOptionsText(e.target.value)} required/></label>
         <label className="check-field"><input type="checkbox" checked={allowMultiple} onChange={e => setAllowMultiple(e.target.checked)}/> {tr('Allow several answers')}</label>
         <label className="check-field"><input type="checkbox" checked={required} onChange={e => setRequired(e.target.checked)}/> {tr('Required')}</label>
+        {optionsText.split('\n').map(o => o.trim()).filter(Boolean).length > 0 && <div className="form-wide"><p className="field-hint">{tr('Mark any answer that should alert the doctor (a red flag).')}</p><div className="option-check-list">{optionsText.split('\n').map(o => o.trim()).filter(Boolean).map(option => <label className="check-field" key={option}><input type="checkbox" checked={redFlagOptions.includes(option)} onChange={e => setRedFlagOptions(current => e.target.checked ? [...current, option] : current.filter(item => item !== option))}/> {option}</label>)}</div></div>}
         <div className="form-wide form-actions"><button className="primary-btn" disabled={busy === 'create' || !specialtyId}>{busy === 'create' ? tr('Saving…') : tr('Add question')}</button></div>
       </form></section>
     <section className="panel table-panel"><div className="panel-heading"><div><h2>{tr('Question bank')}</h2><p>{items.length} records</p></div></div><div className="table-overflow"><table><thead><tr><th>{tr('Specialty')}</th><th>{tr('Question')}</th><th>{tr('Answer options')}</th><th>{tr('Status')}</th><th>{tr('Action')}</th></tr></thead><tbody>
-      {items.map(item => <tr key={item._id}><td>{item.specialtyId?.name ?? '—'}</td><td><strong>{item.text}</strong><br/><small>{item.allowMultiple ? tr('Several answers') : tr('Single answer')}{item.required ? ` · ${tr('Required')}` : ''}</small></td><td>{item.options.join(' · ')}</td><td><span className={`status ${item.isActive ? 'status-confirmed' : 'status-cancelled'}`}><i/>{item.isActive ? tr('Active') : tr('Inactive')}</span></td><td><button className="text-link" disabled={busy === item._id} onClick={() => void toggle(item)}>{item.isActive ? tr('Deactivate') : tr('Activate')}</button><button className="text-link danger-link" disabled={busy === item._id} onClick={() => void remove(item)}>{tr('Delete')}</button></td></tr>)}
+      {items.map(item => <tr key={item._id}><td>{item.specialtyId?.name ?? '—'}</td><td><strong>{item.text}</strong><br/><small>{item.allowMultiple ? tr('Several answers') : tr('Single answer')}{item.required ? ` · ${tr('Required')}` : ''}</small></td><td>{item.options.map(option => <span key={option} className={item.redFlagOptions?.includes(option) ? 'option-chip option-red' : 'option-chip'}>{option}</span>)}</td><td><span className={`status ${item.isActive ? 'status-confirmed' : 'status-cancelled'}`}><i/>{item.isActive ? tr('Active') : tr('Inactive')}</span></td><td><button className="text-link" disabled={busy === item._id} onClick={() => void toggle(item)}>{item.isActive ? tr('Deactivate') : tr('Activate')}</button><button className="text-link danger-link" disabled={busy === item._id} onClick={() => void remove(item)}>{tr('Delete')}</button></td></tr>)}
       {!items.length && <tr><td colSpan={5} className="empty-state">{tr('No intake questions yet.')}</td></tr>}</tbody></table></div></section>
   </div>;
 }

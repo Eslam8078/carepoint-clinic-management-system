@@ -11,6 +11,7 @@ import { Doctor } from '../doctors/doctor.model.js';
 import { User } from '../users/user.model.js';
 import { HttpError } from '../../utils/httpError.js';
 import { canDoctorTransition, canMarkNoShow, type AppointmentStatus } from './appointment-status.js';
+import { queueForAppointment } from './queue.service.js';
 import { notifyAppointmentParties } from '../notifications/notification.service.js';
 import mongoose from 'mongoose';
 import { AuditLog } from '../clinical/clinical.models.js';
@@ -102,6 +103,11 @@ appointmentRouter.patch('/:id/doctor-status', authenticate, requireTenant, autho
   }
   await notifyAppointmentParties(String(updated._id), 'status', req.auth!.userId);
   res.json({ data: updated });
+}));
+
+appointmentRouter.get('/:id/queue', authenticate, requireTenant, authorize('patient'), asyncHandler(async (req, res) => {
+  const status = await queueForAppointment(req.tenant!.clinicId, req.tenant!.timezone, req.auth!.userId, req.params.id);
+  res.json({ data: status });
 }));
 
 appointmentRouter.get('/admin/all', authenticate, requireTenant, authorize('admin'), asyncHandler(async (req, res) => {
