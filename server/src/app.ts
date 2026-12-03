@@ -12,6 +12,7 @@ import { authRouter } from './modules/auth/auth.routes.js';
 import { specialtyRouter } from './modules/specialties/specialty.routes.js';
 import { doctorRouter } from './modules/doctors/doctor.routes.js';
 import { appointmentRouter } from './modules/appointments/appointment.routes.js';
+import { intakeRouter } from './modules/intake/intake.routes.js';
 import { adminRouter } from './modules/reports/admin.routes.js';
 import { HttpError } from './utils/httpError.js';
 import { managementRouter } from './modules/management/admin-management.routes.js';
@@ -50,6 +51,7 @@ app.use('/api/v1/notifications', notificationRouter);
 app.use('/api/v1/clinical', clinicalRouter);
 app.use('/api/v1/payments', rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false }), paymentRouter);
 app.use('/api/v1/doctors', doctorRouter);
+app.use('/api/v1/intake', intakeRouter);
 app.use('/api/v1/appointments', appointmentRouter);
 app.use('/api/v1/admin', adminRouter);
 

@@ -1,7 +1,9 @@
 import { z } from 'zod';
+import { intakeAnswersSchema } from '../intake/intake.schemas.js';
 export const bookAppointmentSchema = z.object({
   timeSlotId: z.string().regex(/^[a-f\d]{24}$/i),
   reason: z.string().trim().max(500).optional(),
+  intakeAnswers: intakeAnswersSchema.optional(),
 }).strict();
 export const cancelAppointmentSchema = z.object({
   reason: z.string().trim().max(500).optional(),

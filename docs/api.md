@@ -115,3 +115,9 @@ Public `GET /api/v1/doctors` responses include `rating.averageRating` and `ratin
 The server calculates the outstanding invoice balance; clients cannot submit an amount, currency, invoice owner, or payment status. A unique pending-attempt index prevents concurrent checkout sessions for one invoice. A successful callback must match the configured integration ID, provider order ID, currency and exact amount. Invoice balance update, payment-attempt transition and audit record run in one MongoDB transaction. Repeated callbacks are idempotent.
 
 Configure all `PAYMOB_*` variables together. Use the secret key, public key, integration ID and HMAC secret from the same Paymob environment (test credentials with test integration ID). The notification URL must be a public HTTPS URL. Keep the secret and HMAC values server-side only. The redirect URL is for user experience; it must never be used to mark an invoice paid. See the official [Paymob Intention API](https://developers.paymob.com/paymob-docs/intention-apis/create-intention) and [transaction callback security](https://developers.paymob.com/paymob-docs/developers/transaction-callbacks).
+
+## Pre-visit intake questions
+
+- `GET /api/v1/intake/questions?doctorId=` (patient): active questions for the doctor's specialties.
+- `GET|POST /api/v1/intake/admin/questions`, `PATCH|DELETE /api/v1/intake/admin/questions/:id` (clinic admin): manage the question bank (2 to 10 options, single or multiple choice, optional `required`).
+- `POST /api/v1/appointments` accepts `intakeAnswers: [{ questionId, answers: [string] }]`. Answers are validated against the doctor's current questions (required, valid option, single choice) and stored on the appointment with a copy of the question text. Doctors see them in `GET /appointments/doctor/my`.

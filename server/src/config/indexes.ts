@@ -8,6 +8,7 @@ import { Notification } from '../modules/notifications/notification.model.js';
 import { MedicalRecord, Prescription, Invoice, LabOrder, AuditLog, DoctorReview } from '../modules/clinical/clinical.models.js';
 import { Clinic, ClinicBranch, ClinicMembership } from '../modules/tenancy/tenancy.models.js';
 import { RefreshSession, PasswordReset } from '../modules/auth/session.model.js';
+import { IntakeQuestion } from '../modules/intake/intake.model.js';
 import { PaymentAttempt } from '../modules/payments/payment.model.js';
 
 
@@ -30,6 +31,7 @@ export async function ensureIndexes() {
   await LabOrder.createIndexes();
   await AuditLog.createIndexes();
   await DoctorReview.createIndexes();
+  await IntakeQuestion.createIndexes();
   await PaymentAttempt.createIndexes();
   console.info('Required database indexes are present');
 }

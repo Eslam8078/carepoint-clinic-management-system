@@ -11,6 +11,7 @@ const navItems = [
   { to: '/schedules', label: 'Doctor schedules', icon: CalendarDays },
   { to: '/patients', label: 'Patients', icon: Users },
   { to: '/specialties', label: 'Specialties', icon: HeartPulse },
+  { to: '/intake-questions', label: 'Intake questions', icon: Activity },
   { to: '/reports', label: 'Reports', icon: Activity },
   { to: '/clinical', label: 'Clinical records', icon: Activity },
   { to: '/audit', label: 'Audit history', icon: Activity },

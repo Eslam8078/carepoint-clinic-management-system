@@ -5,6 +5,7 @@ import { env } from './config/env.js';
 import { ensureIndexes } from './config/indexes.js';
 import { User } from './modules/users/user.model.js';
 import { Doctor } from './modules/doctors/doctor.model.js';
+import { IntakeQuestion } from './modules/intake/intake.model.js';
 import { Specialty } from './modules/specialties/specialty.model.js';
 import { DoctorSchedule } from './modules/schedules/schedule.model.js';
 import { TimeSlot } from './modules/appointments/slot.model.js';
@@ -40,6 +41,30 @@ async function main() {
   for (const name of specialtyNames) {
     const item = await Specialty.findOneAndUpdate({ clinicId, name }, { $setOnInsert: { clinicId, name, description: `${name} consultations`, isActive: true } }, { upsert: true, new: true });
     specialties.set(name, item!._id);
+  }
+  // Starter intake questions (only created once per clinic and specialty)
+  const starterQuestions: Record<string, { text: string; options: string[]; allowMultiple?: boolean; required?: boolean }[]> = {
+    'Family Medicine': [
+      { text: 'How long have you had these symptoms?', options: ['Less than a week', '1 to 4 weeks', 'More than a month'], required: true },
+      { text: 'Which symptoms do you have?', options: ['Fever', 'Cough', 'Headache', 'Fatigue', 'Body pain'], allowMultiple: true },
+    ],
+    Cardiology: [
+      { text: 'Do you feel chest pain?', options: ['No', 'Only when exercising', 'At rest too'], required: true },
+      { text: 'Do you have any of these?', options: ['High blood pressure', 'Diabetes', 'Family history of heart disease'], allowMultiple: true },
+    ],
+    Dermatology: [
+      { text: 'Where is the problem?', options: ['Face', 'Scalp', 'Body', 'Hands or feet'], allowMultiple: true, required: true },
+      { text: 'Is it itchy?', options: ['Yes', 'No', 'Sometimes'] },
+    ],
+    Pediatrics: [
+      { text: 'How old is the child?', options: ['Under 1 year', '1 to 5 years', '6 to 12 years'], required: true },
+      { text: 'Does the child have a fever?', options: ['Yes', 'No'] },
+    ],
+  };
+  for (const [name, list] of Object.entries(starterQuestions)) {
+    const specialtyId = specialties.get(name)!;
+    if (await IntakeQuestion.exists({ clinicId, specialtyId })) continue;
+    await IntakeQuestion.insertMany(list.map((q, i) => ({ clinicId, specialtyId, text: q.text, options: q.options, allowMultiple: !!q.allowMultiple, required: !!q.required, order: i + 1, isActive: true })));
   }
   const doctorIds: mongoose.Types.ObjectId[] = [];
   for (const details of demoDoctors) {

@@ -32,6 +32,7 @@ export type PortalAppointment = {
   endAt: string;
   status: string;
   reason?: string;
+  intakeAnswers?: { questionId: string; question: string; answers: string[] }[];
   doctorId?: any;
   patientId?: any;
   timeSlotId?: string;

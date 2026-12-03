@@ -7,6 +7,7 @@ import { DoctorSchedule } from '../schedules/schedule.model.js';
 import { slotMatchesActiveSchedule } from '../schedules/schedule-availability.js';
 import { AuditLog } from '../clinical/clinical.models.js';
 import { ClinicMembership } from '../tenancy/tenancy.models.js';
+import { validateAnswers } from '../intake/intake.service.js';
 import { HttpError } from '../../utils/httpError.js';
 
 export interface TenantCtx { clinicId: string; timezone: string }
@@ -20,10 +21,11 @@ async function assertDoctorBookable(ctx: TenantCtx, doctorId: unknown, session: 
   if (!ok) throw new HttpError(409, message);
 }
 
-export async function book(ctx: TenantCtx, patientId: string, timeSlotId: string, reason?: string) {
+export async function book(ctx: TenantCtx, patientId: string, timeSlotId: string, reason?: string, intakeAnswers?: { questionId: string; answers: string[] }[]) {
   const slot = await TimeSlot.findOne({ _id: timeSlotId, clinicId: ctx.clinicId }).lean();
   if (!slot) throw new HttpError(404, 'Appointment slot was not found');
   if (slot.startAt <= new Date()) throw new HttpError(409, 'This appointment time has passed');
+  const intake = await validateAnswers(ctx.clinicId, slot.doctorId, intakeAnswers);
 
   const session = await mongoose.startSession();
   try {
@@ -49,6 +51,7 @@ export async function book(ctx: TenantCtx, patientId: string, timeSlotId: string
         startAt: reserved.startAt,
         endAt: reserved.endAt,
         reason,
+        intakeAnswers: intake,
         status: 'confirmed',
       }], { session });
       const linked = await TimeSlot.updateOne({ _id: reserved._id, clinicId: ctx.clinicId, status: 'booked' }, { $set: { appointmentId: created._id } }, { session });

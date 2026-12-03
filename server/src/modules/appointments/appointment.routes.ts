@@ -29,7 +29,7 @@ appointmentRouter.get('/my', authenticate, requireTenant, authorize('patient'), 
 
 appointmentRouter.post('/', authenticate, requireTenant, authorize('patient'), asyncHandler(async (req, res) => {
   const input = bookAppointmentSchema.parse(req.body);
-  const appointment = await service.book(req.tenant!, req.auth!.userId, input.timeSlotId, input.reason);
+  const appointment = await service.book(req.tenant!, req.auth!.userId, input.timeSlotId, input.reason, input.intakeAnswers);
   await notifyAppointmentParties(String(appointment._id), 'booked', req.auth!.userId);
   res.status(201).json({ data: appointment });
 }));

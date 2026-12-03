@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Route, Routes } from 'react-router-dom';
+import IntakeQuestionsPage from '../pages/admin/IntakeQuestionsPage';
 import Sidebar from './Sidebar';
 import Topbar from './Topbar';
 import OverviewPage from '../pages/admin/OverviewPage';
@@ -24,6 +25,7 @@ export default function AdminLayout({ user, clinicName, onLogout, onUserUpdate }
     <Route path="/schedules" element={<SchedulesPage/>}/>
     <Route path="/patients" element={<PatientsPage/>}/>
     <Route path="/specialties" element={<SpecialtiesPage/>}/>
+    <Route path="/intake-questions" element={<IntakeQuestionsPage/>}/>
     <Route path="/reports" element={<ReportsPage/>}/>
     <Route path="/clinical" element={<ClinicalPage/>}/>
     <Route path="/audit" element={<AuditPage/>}/>
