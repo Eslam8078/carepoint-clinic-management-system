@@ -190,3 +190,8 @@ html[dir='rtl'] input[type='email'], html[dir='rtl'] input[type='password'], htm
 .option-chip.option-red { background: #fdecea; color: #a02620; font-weight: 600; }
 .field-hint { margin: 0 0 6px; font-size: 12.5px; color: #6b7785; }
 @media (max-width: 640px) { .queue-numbers { grid-template-columns: 1fr; } }
+
+.option-chip-row { display: flex; flex-wrap: wrap; gap: 4px; }
+.option-chip-btn { border: 1px solid transparent; cursor: pointer; font: inherit; font-size: 12.5px; }
+.option-chip-btn:hover { border-color: #c9d6e2; }
+.option-chip-btn.option-red { border-color: #f3b8b2; }

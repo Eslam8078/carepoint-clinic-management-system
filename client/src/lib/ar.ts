@@ -530,4 +530,7 @@ export const AR: Record<string, string> = {
   "minutes": "دقيقة",
   "Visit": "زيارة",
   "Prescription": "روشتة",
+  "Red-flag options saved.": "تم حفظ علامات التحذير.",
+  "Click to mark this answer as a red flag": "اضغط لتعليم هذه الإجابة كعلامة تحذير",
+  "Click an answer to mark it as a red flag for the doctor.": "اضغط على أي إجابة لتعليمها كعلامة تحذير للطبيب.",
 };
