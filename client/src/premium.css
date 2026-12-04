@@ -1,0 +1,132 @@
+/* Premium polish layer. Loaded after styles.css. Typography, spacing, depth, RTL. */
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap');
+:root{
+  --font-latin:'Inter','DM Sans',system-ui,sans-serif;
+  --font-arabic:'IBM Plex Sans Arabic','Segoe UI',Tahoma,'Noto Sans Arabic',Arial,sans-serif;
+  --navy:#0f2a3d; --teal:#0f8f81; --teal-deep:#0b6f65; --teal-soft:#e6f5f2;
+  --surface:#fff; --canvas:#f4f6f9; --hairline:#e6ebf1;
+  --shadow-sm:0 1px 2px rgba(15,42,61,.04),0 1px 3px rgba(15,42,61,.04);
+  --shadow-md:0 4px 12px rgba(15,42,61,.05),0 12px 32px rgba(15,42,61,.06);
+  --radius:14px;
+}
+:root{font-family:var(--font-latin);font-feature-settings:'cv11','ss01';}
+html[lang='ar'],html[lang='ar'] body,html[lang='ar'] button,html[lang='ar'] input,html[lang='ar'] select,html[lang='ar'] textarea,
+html[lang='ar'] .brand,html[lang='ar'] .stat-value,html[lang='ar'] h1,html[lang='ar'] h2,html[lang='ar'] h3{font-family:var(--font-arabic);letter-spacing:0}
+html[lang='ar'] .eyebrow,html[lang='ar'] .nav-caption{letter-spacing:0}
+body{font-size:14px;line-height:1.55;color:#1c2a3a}
+:root:not([data-theme='dark']) body{background:var(--canvas)}
+
+/* Sidebar */
+.sidebar{width:264px;padding:26px 16px 16px;box-shadow:1px 0 0 var(--hairline)}
+.main-area{margin-left:264px}
+.brand,.login-brand{font-size:23px}
+.brand-mark{background:linear-gradient(145deg,#0f8f81,#0b6f65);color:#fff;box-shadow:0 6px 14px rgba(15,143,129,.28)}
+.workspace-switch{border-radius:14px;background:#f8fafc;border-color:var(--hairline)}
+.workspace-switch strong{font-size:13px}.workspace-switch small{font-size:12px}
+.nav-caption{font-size:11px;letter-spacing:1.2px}
+.nav-link{height:44px;font-size:14px;border-radius:10px;gap:12px}
+.nav-link.active{background:var(--teal-soft);color:var(--teal-deep);box-shadow:inset 3px 0 0 var(--teal)}
+.help-card strong{font-size:12.5px}.help-card small{font-size:11.5px}
+.profile-copy strong{font-size:13px}.profile-copy small{font-size:12px}
+
+/* Topbar */
+.topbar{height:72px;padding:0 40px;background:rgba(255,255,255,.85);backdrop-filter:saturate(1.4) blur(10px);border-bottom:1px solid var(--hairline)}
+.breadcrumbs{font-size:13px}
+.search-box,.table-search{height:40px;border-radius:10px;border-color:var(--hairline);background:#f8fafc}
+.search-box input,.table-search input{font-size:13px}
+.search-box kbd{font-size:11px}
+
+/* Page */
+.page{padding:36px 40px 24px;max-width:1560px}
+.page-heading{margin-bottom:30px}
+.page-heading h1,.login-card h1{font-size:30px;letter-spacing:-.9px;font-weight:700;color:var(--navy)}
+.page-heading p,.login-card>p{font-size:14px;color:#6b7788;margin-top:8px}
+.eyebrow{font-size:11.5px;letter-spacing:1.5px;color:#7b8798}
+
+/* Buttons */
+.primary-btn,.secondary-btn{font-size:13.5px;padding:11px 18px;border-radius:10px;font-weight:600}
+.primary-btn{background:linear-gradient(180deg,#12a091,#0d8577);border-color:#0d8577;box-shadow:0 1px 2px rgba(11,111,101,.3),0 6px 14px rgba(15,143,129,.18)}
+.primary-btn:hover{background:linear-gradient(180deg,#0f9486,#0b7569);box-shadow:0 2px 4px rgba(11,111,101,.3),0 10px 20px rgba(15,143,129,.22)}
+.secondary-btn{border-color:#dbe2ea;box-shadow:var(--shadow-sm)}
+
+/* Cards */
+.stat-card,.panel{border-radius:var(--radius);border-color:var(--hairline);box-shadow:var(--shadow-sm)}
+.stat-card{padding:22px}.panel{padding:24px}
+.stat-grid{gap:20px;margin-bottom:22px}
+.stat-top{font-size:13.5px;color:#5f6b7c;font-weight:500}
+.stat-icon{width:40px;height:40px;border-radius:12px}
+.stat-value{font-size:32px;letter-spacing:-1px;margin:14px 0 10px;color:var(--navy)}
+.stat-bottom{font-size:12px}
+.stat-change{font-size:11.5px;padding:3px 8px;border-radius:999px}
+.stat-card:hover{box-shadow:var(--shadow-md)}
+.panel-heading h2{font-size:16px;font-weight:650;color:var(--navy)}
+.panel-heading p{font-size:12.5px;color:#7b8798;margin-top:5px}
+.content-grid{gap:20px}
+
+/* Status rows and scheduling panel (fixes the squeezed text) */
+.status{font-size:12px;padding:5px 10px;border-radius:999px;font-weight:600}
+.status-breakdown-row strong{font-size:14px}
+.schedule-total{padding:18px 0}
+.schedule-total strong{font-size:14px}.schedule-total span{font-size:12.5px;margin-top:4px}
+.schedule-track{display:flex;flex-direction:column;gap:12px;margin-top:18px}
+.track-content{min-width:0}
+.schedule-event{padding:12px 14px;border-radius:10px}
+.schedule-event strong{font-size:13.5px}
+.schedule-event span{font-size:12.5px;line-height:1.55;margin-top:4px;color:#667386}
+.text-link{font-size:13.5px;font-weight:600}
+
+/* Tables */
+table th{font-size:12px;letter-spacing:.4px;text-transform:uppercase;color:#6b7788;font-weight:600;padding:14px 20px;background:#f8fafc}
+table td{font-size:14px;padding:16px 20px;border-bottom:1px solid #eef1f5}
+table tbody tr:hover td{background:#fafcfd}
+html[lang='ar'] table th{text-transform:none;letter-spacing:0}
+.patient-cell strong{font-size:14px}.patient-cell small,.date-sub{font-size:12.5px;color:#7b8798}
+.avatar{font-size:12px}
+.table-footer{font-size:12.5px}
+
+/* Forms */
+input,select,textarea{font-size:14px}
+.login-form label{font-size:13px;color:#3d4a5c}
+.login-form input,.admin-form input,.admin-form select,.admin-form textarea{border-radius:10px;padding:12px 14px;border:1px solid #d9e0e8;transition:border-color .15s,box-shadow .15s}
+.login-form input:focus,.admin-form input:focus,.admin-form select:focus{border-color:var(--teal);box-shadow:0 0 0 4px rgba(15,143,129,.13);outline:none}
+.login-shell{background:radial-gradient(900px 480px at 50% -10%,#d9f2ee 0%,rgba(244,246,249,0) 70%),var(--canvas)}
+.login-card{max-width:440px;padding:40px;border-radius:20px;box-shadow:var(--shadow-md)}
+.login-foot{font-size:12.5px}
+
+/* Portal (patient / doctor) */
+.portal-main{max-width:1240px}
+.portal-header{box-shadow:0 1px 0 var(--hairline)}
+
+/* ===== RTL ===== */
+html[dir='rtl'] .sidebar{inset:0 0 0 auto;border-right:0;box-shadow:-1px 0 0 var(--hairline)}
+html[dir='rtl'] .main-area{margin-left:0;margin-right:264px}
+html[dir='rtl'] .nav-link.active{box-shadow:inset -3px 0 0 var(--teal)}
+html[dir='rtl'] .subtle-icon,html[dir='rtl'] .nav-count,html[dir='rtl'] .help-card>svg{margin-left:0;margin-right:auto}
+html[dir='rtl'] .help-card>svg,html[dir='rtl'] .text-link svg,html[dir='rtl'] .secondary-btn>svg:last-child,html[dir='rtl'] .primary-btn>svg:last-child,html[dir='rtl'] .subtle-icon{transform:scaleX(-1)}
+html[dir='rtl'] .notification-btn i{right:auto;left:7px}
+html[dir='rtl'] .schedule-event{border-left:0;border-right:3px solid}
+html[dir='rtl'] .schedule-event:hover{transform:translateX(-3px)}
+html[dir='rtl'] table{text-align:right}
+html[dir='rtl'] .page-heading,html[dir='rtl'] .panel-heading{text-align:right}
+html[dir='rtl'] .stat-top,html[dir='rtl'] .stat-bottom{direction:rtl}
+html[dir='rtl'] .search-box kbd,html[dir='rtl'] .id-cell,html[dir='rtl'] .date-sub{direction:ltr;unicode-bidi:isolate}
+html[dir='rtl'] .login-form label{text-align:right}
+
+@media(max-width:1200px){.sidebar{width:228px}.main-area{margin-left:228px}html[dir='rtl'] .main-area{margin-left:0;margin-right:228px}.page{padding:28px 24px 18px}.stat-card{padding:18px}.stat-value{font-size:28px}}
+@media(max-width:950px){.main-area{margin-left:0}html[dir='rtl'] .main-area{margin-right:0}html[dir='rtl'] .sidebar{transform:translateX(100%)}html[dir='rtl'] .sidebar-open{transform:translateX(0)}}
+@media(max-width:680px){.page{padding:22px 16px 14px}.page-heading h1{font-size:25px}.topbar{padding:0 14px}}
+
+/* Small-text floor so nothing reads under 12px */
+small,.muted,.help-text{font-size:12.5px}
+label{font-size:13px}
+.admin-form label,.portal-main label,.settings-grid label,.filter-field{font-size:13px;font-weight:600;color:#3d4a5c}
+.portal-main input,.portal-main select,.portal-main textarea,.admin-form input,.admin-form select,.admin-form textarea{font-size:14px;border-radius:10px;border:1px solid #d9e0e8;padding:11px 13px}
+.portal-main input:focus,.portal-main select:focus,.admin-form input:focus,.admin-form select:focus{border-color:var(--teal);box-shadow:0 0 0 4px rgba(15,143,129,.13);outline:none}
+.portal-main h1,.portal-main h2{color:var(--navy)}
+.portal-main .panel-heading h2{font-size:16px}
+.portal-user,.portal-header button,.portal-header a{font-size:13px}
+.patient-cell>div strong,.patient-cell>div small{display:block}
+.empty-state{font-size:14px;color:#7b8798;padding:28px}
+.notice{font-size:13px;border-radius:12px}
+.status-meter{height:8px;border-radius:99px}
+td>strong+small,td div>strong+small{display:block;margin-top:2px}
