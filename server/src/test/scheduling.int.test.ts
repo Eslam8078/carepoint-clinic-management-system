@@ -10,7 +10,9 @@ async function freeSlot(f: ClinicFixture, hoursAhead = 48, status: 'available' |
   const { TimeSlot } = await import('../modules/appointments/slot.model.js');
   const { DoctorSchedule } = await import('../modules/schedules/schedule.model.js');
   const { localParts } = await import('../utils/timezone.js');
-  const startAt = new Date(Math.ceil((Date.now() + hoursAhead * 3600_000) / 1800_000) * 1800_000);
+  let startAt = new Date(Math.ceil((Date.now() + hoursAhead * 3600_000) / 1800_000) * 1800_000);
+  // The test schedule ends at 23:30 clinic time, so a slot starting at 23:30 would cross midnight. Step past it so the suite does not depend on the hour it runs.
+  while (localParts(startAt, f.clinic.timezone).hour === 23 && localParts(startAt, f.clinic.timezone).minute >= 30) startAt = new Date(startAt.getTime() + 1800_000);
   const p = localParts(startAt, f.clinic.timezone);
   // a schedule covering the whole local day so slotMatchesActiveSchedule passes
   await DoctorSchedule.updateOne({ clinicId: f.clinic._id, doctorId: f.doctor._id, dayOfWeek: p.weekday }, { $setOnInsert: { startTime: '00:00', endTime: '23:30', slotDurationMinutes: 30, isActive: true } }, { upsert: true });
