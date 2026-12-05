@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { HeartPulse } from 'lucide-react';
 import { api, refreshSession, setAccessToken, setClinicId, getClinicId, type Membership } from './api';
 import LoginForm from './components/auth/LoginForm';
+import PasswordReset from './components/auth/PasswordReset';
 import ClinicPicker from './components/auth/ClinicPicker';
 import AdminLayout from './layouts/AdminLayout';
 import PlatformPage from './pages/PlatformPage';
@@ -21,6 +22,11 @@ export default function App() {
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [active, setActive] = useState<Membership | null>(null);
   const [checking, setChecking] = useState(true);
+  const [view, setView] = useState<'login' | 'forgot'>('login');
+  /** A reset link lands on /?token=… ; the token is used once and then dropped from the URL. */
+  const [resetToken, setResetToken] = useState<string | null>(() => {
+    try { return new URLSearchParams(window.location.search).get('token'); } catch { return null; }
+  });
   const lang: Lang = useSyncExternalStore(subscribeLang, getLang);
 
   useEffect(() => { applyUiPreferences(readUiPreferences()); }, []);
@@ -50,10 +56,12 @@ export default function App() {
   if (checking) {
     return <div className="boot-screen"><div className="brand-mark"><HeartPulse size={24} /></div><span>{tr('Preparing your workspace…')}</span></div>;
   }
-  if (!user) return <LoginForm lang={lang} onToggleLang={() => applyLang(lang === 'en' ? 'ar' : 'en')} onLogin={enter} />;
+  if (resetToken) return <PasswordReset token={resetToken} onBack={() => { try { window.history.replaceState(null, '', window.location.pathname); } catch { /* ignore */ } setResetToken(null); setView('login'); }} />;
+  if (!user && view === 'forgot') return <PasswordReset onBack={() => setView('login')} />;
+  if (!user) return <LoginForm lang={lang} onToggleLang={() => applyLang(lang === 'en' ? 'ar' : 'en')} onLogin={enter} onForgot={() => setView('forgot')} />;
   if (!active && user.isPlatformAdmin) return <PlatformPage key={lang} onLogout={logout} />;
   if (!active) {
-    return <div className="login-shell"><ClinicPicker lang={lang} memberships={memberships} onPick={(m) => { setClinicId(m.clinicId); setActive(m); }} /></div>;
+    return <div className="login-shell"><ClinicPicker lang={lang} memberships={memberships} onPick={(m) => { setClinicId(m.clinicId); setActive(m); }} onJoined={(m) => { setMemberships((list) => [...list, m]); setClinicId(m.clinicId); setActive(m); }} onLogout={() => logout()} /></div>;
   }
   const role = effectiveRole(user, active);
   const scoped = { ...user, role };
