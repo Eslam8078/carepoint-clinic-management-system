@@ -24,7 +24,7 @@ async function clinicDoctorUserIds(clinicId: mongoose.Types.ObjectId) {
 }
 
 doctorRouter.get('/me/profile', authorize('doctor'), asyncHandler(async (req, res) => {
-  const doctor = await Doctor.findOne({ userId: req.auth!.userId }).populate('specialtyIds', 'name').lean();
+  const doctor = await Doctor.findOne({ userId: req.auth!.userId }).populate('specialtyIds', 'name nameAr').lean();
   if (!doctor) throw new HttpError(404, 'Doctor profile was not found');
   res.json({ data: doctor });
 }));
@@ -57,7 +57,7 @@ doctorRouter.patch('/me/profile', authorize('doctor'), asyncHandler(async (req, 
     bio: z.string().trim().max(2000).optional(),
     consultationDurationMinutes: z.number().int().min(10).max(180).optional(),
   }).strict().refine((value) => Object.keys(value).length > 0, { message: 'Provide at least one professional profile field' }).parse(req.body);
-  const doctor = await Doctor.findOneAndUpdate({ userId: req.auth!.userId }, { $set: input }, { new: true, runValidators: true }).populate('specialtyIds', 'name').lean();
+  const doctor = await Doctor.findOneAndUpdate({ userId: req.auth!.userId }, { $set: input }, { new: true, runValidators: true }).populate('specialtyIds', 'name nameAr').lean();
   if (!doctor) throw new HttpError(404, 'Doctor profile was not found');
   await AuditLog.create({ clinicId: clinicIdOf(req), actorId: req.auth!.userId, action: 'doctor_profile_updated', resource: 'doctor_profile', resourceId: String(doctor._id), details: { changedFields: Object.keys(input) }, ipAddress: req.ip });
   res.json({ data: doctor });
@@ -73,7 +73,7 @@ doctorRouter.get('/', asyncHandler(async (req, res) => {
     filter.specialtyIds = req.query.specialtyId;
   }
   const [items, total] = await Promise.all([
-    Doctor.find(filter).populate({ path: 'userId', select: 'fullName' }).populate('specialtyIds', 'name')
+    Doctor.find(filter).populate({ path: 'userId', select: 'fullName' }).populate('specialtyIds', 'name nameAr')
       .sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(),
     Doctor.countDocuments(filter),
   ]);

@@ -34,7 +34,7 @@ const doctorCreateSchema = z.object({
   specialtyIds: z.array(z.string().regex(/^[a-f\d]{24}$/i)).min(1), bio: z.string().trim().max(2000).optional(),
   consultationDurationMinutes: z.number().int().min(10).max(180).default(30), consultationFee: z.number().min(0).max(1000000).optional(),
 });
-const specialtySchema = z.object({ name: z.string().trim().min(2).max(100), description: z.string().trim().max(1000).optional(), isActive: z.boolean().optional() });
+const specialtySchema = z.object({ name: z.string().trim().min(2).max(100), nameAr: z.string().trim().max(100).optional(), description: z.string().trim().max(1000).optional(), descriptionAr: z.string().trim().max(1000).optional(), isActive: z.boolean().optional() });
 
 managementRouter.get('/patients', asyncHandler(async (req, res) => {
   const q = pageQuery.parse(req.query);
@@ -73,7 +73,7 @@ managementRouter.get('/doctors', asyncHandler(async (req, res) => {
     filter.userId = { $in: matchingUsers };
   }
   const [data, total] = await Promise.all([
-    Doctor.find(filter).populate({ path: 'userId', select: 'fullName email phone isActive' }).populate('specialtyIds', 'name').sort({ createdAt: -1 }).skip((q.page - 1) * q.limit).limit(q.limit).lean(),
+    Doctor.find(filter).populate({ path: 'userId', select: 'fullName email phone isActive' }).populate('specialtyIds', 'name nameAr').sort({ createdAt: -1 }).skip((q.page - 1) * q.limit).limit(q.limit).lean(),
     Doctor.countDocuments(filter),
   ]);
   res.json({ data, meta: { page: q.page, limit: q.limit, total, pages: Math.ceil(total / q.limit) } });
@@ -106,7 +106,7 @@ managementRouter.patch('/doctors/:id', asyncHandler(async (req, res) => {
     const count = await Specialty.countDocuments({ _id: { $in: input.specialtyIds }, clinicId, isActive: true });
     if (count !== new Set(input.specialtyIds).size) throw new HttpError(400, 'One or more specialties are invalid or inactive');
   }
-  const doctor = await Doctor.findByIdAndUpdate(req.params.id, { $set: input }, { new: true, runValidators: true }).populate({ path: 'userId', select: 'fullName email phone isActive' }).populate('specialtyIds', 'name').lean();
+  const doctor = await Doctor.findByIdAndUpdate(req.params.id, { $set: input }, { new: true, runValidators: true }).populate({ path: 'userId', select: 'fullName email phone isActive' }).populate('specialtyIds', 'name nameAr').lean();
   if (!doctor) throw new HttpError(404, 'Doctor not found');
   res.json({ data: doctor });
 }));
@@ -299,19 +299,28 @@ managementRouter.delete('/doctors/:id', asyncHandler(async (req, res) => {
   res.json({ data: { removed: true } });
 }));
 
-/** A specialty can only be deleted when nothing points at it any more. */
+/**
+ * A specialty can only be deleted while an active doctor still practises it.
+ * A doctor who was removed from the clinic keeps a suspended membership, so they must not
+ * block the delete for ever; their leftover reference is cleaned up with the specialty.
+ */
 managementRouter.delete('/specialties/:id', asyncHandler(async (req, res) => {
   const clinicId = clinicIdOf(req);
   if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(400, 'Invalid specialty identifier');
-  const [doctorsUsing, questionsUsing] = await Promise.all([
-    Doctor.countDocuments({ clinicId, specialtyIds: req.params.id }),
+  const [holders, questionsUsing] = await Promise.all([
+    Doctor.find({ clinicId, specialtyIds: req.params.id }).select('userId').lean(),
     IntakeQuestion.countDocuments({ clinicId, specialtyId: req.params.id }),
   ]);
+  const holderIds = holders.map((doctor) => doctor.userId).filter(Boolean);
+  const doctorsUsing = holderIds.length
+    ? await ClinicMembership.countDocuments({ clinicId, role: 'doctor', status: 'active', userId: { $in: holderIds } })
+    : 0;
   if (doctorsUsing > 0 || questionsUsing > 0) {
-    throw new HttpError(409, `This specialty is still used by ${doctorsUsing} doctor(s) and ${questionsUsing} pre-visit question(s). Move them to another specialty first.`);
+    throw new HttpError(409, `This specialty is still used by ${doctorsUsing} active doctor(s) and ${questionsUsing} pre-visit question(s). Move them to another specialty first.`);
   }
   const deleted = await Specialty.findOneAndDelete({ _id: req.params.id, clinicId });
   if (!deleted) throw new HttpError(404, 'Specialty not found');
+  await Doctor.updateMany({ clinicId, specialtyIds: deleted._id }, { $pull: { specialtyIds: deleted._id } });
   await AuditLog.create({ clinicId, actorId: req.auth!.userId, action: 'specialty_deleted', resource: 'specialty', resourceId: req.params.id, details: { name: deleted.name }, ipAddress: req.ip });
   res.json({ data: { deleted: true } });
 }));

@@ -21,7 +21,7 @@ intakeRouter.get('/questions', authorize('patient'), asyncHandler(async (req, re
 
 /** Admin: manage the clinic's question bank. */
 intakeRouter.get('/admin/questions', authorize('admin'), asyncHandler(async (req, res) => {
-  res.json({ data: await IntakeQuestion.find({ clinicId: clinicIdOf(req) }).populate('specialtyId', 'name').sort({ specialtyId: 1, order: 1, createdAt: 1 }).lean() });
+  res.json({ data: await IntakeQuestion.find({ clinicId: clinicIdOf(req) }).populate('specialtyId', 'name nameAr').sort({ specialtyId: 1, order: 1, createdAt: 1 }).lean() });
 }));
 intakeRouter.post('/admin/questions', authorize('admin'), asyncHandler(async (req, res) => {
   const input = createIntakeQuestionSchema.parse(req.body);
