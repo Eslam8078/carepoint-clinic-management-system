@@ -24,6 +24,14 @@ const listeners = new Set<() => void>();
 export function tr(en: string): string { return current === 'ar' ? (AR[en] ?? en) : en; }
 /** Pick the Arabic value of a bilingual record field when the UI is Arabic and the value exists. */
 export function trValue(en?: string | null, ar?: string | null): string { return current === 'ar' && ar ? ar : (en ?? ''); }
+/** Locale used for dates and times. Arabic keeps Latin digits so a time reads 09:00 ص rather than ٠٩:٠٠. */
+const dateLocale = (): string | undefined => (current === 'ar' ? 'ar-EG-u-nu-latn' : undefined);
+/** Time of day in the reader's language, e.g. 09:00 ص. */
+export function fmtTime(value: string | number | Date): string { return new Date(value).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' }); }
+/** Date only, in the reader's language. */
+export function fmtDate(value: string | number | Date): string { return new Date(value).toLocaleDateString(dateLocale()); }
+/** Date and time together, in the reader's language. */
+export function fmtDateTime(value: string | number | Date): string { return new Date(value).toLocaleString(dateLocale(), { dateStyle: 'short', timeStyle: 'short' }); }
 export function getLang(): Lang { return current; }
 export function subscribeLang(fn: () => void) { listeners.add(fn); return () => { listeners.delete(fn); }; }
 export function readLang(): Lang { try { return localStorage.getItem('carepoint_lang') === 'ar' ? 'ar' : 'en'; } catch { return 'en'; } }

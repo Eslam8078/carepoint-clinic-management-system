@@ -1,4 +1,4 @@
-import { getLang, tr } from '../../lib/i18n';
+import { getLang, tr, fmtTime, fmtDate } from '../../lib/i18n';
 import { useEffect, useState } from 'react';
 import { Activity, CalendarCheck, CalendarDays, Check, ChevronRight, Clock3, HeartPulse, Plus, Stethoscope, Users } from 'lucide-react';
 import { api } from '../../api';
@@ -45,7 +45,7 @@ export default function OverviewPage({ user }: { user: User }) {
     <section className="panel table-panel">
       <div className="panel-heading table-heading"><div><h2>{tr('Recent appointments')}</h2><p>{tr('Latest bookings recorded by the system')}</p></div><button className="secondary-btn" onClick={()=>location.href='/appointments'}>{tr('View all')} <ChevronRight size={16}/></button></div>
       <div className="table-overflow"><table><thead><tr><th>{tr('Patient')}</th><th>{tr('Appointment ID')}</th><th>{tr('Practitioner')}</th><th>{tr('Date & time')}</th><th>{tr('Status')}</th></tr></thead><tbody>
-        {appointments.map(a => <tr key={a._id}><td><div className="patient-cell"><span className="avatar avatar-purple">{initials(a.patientId?.fullName ?? tr('Patient'))}</span><div><strong>{a.patientId?.fullName ?? tr('Unknown patient')}</strong><small>{a.patientId?.email ?? ''}</small></div></div></td><td className="id-cell">{a._id.slice(-8).toUpperCase()}</td><td>{a.doctorId?.userId?.fullName ?? tr('Unassigned')}</td><td><strong>{new Date(a.startAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</strong><small className="date-sub">{new Date(a.startAt).toLocaleDateString()}</small></td><td><span className={`status status-${a.status.replaceAll('_','-')}`}><i/>{tr(a.status.replaceAll('_',' '))}</span></td></tr>)}
+        {appointments.map(a => <tr key={a._id}><td><div className="patient-cell"><span className="avatar avatar-purple">{initials(a.patientId?.fullName ?? tr('Patient'))}</span><div><strong>{a.patientId?.fullName ?? tr('Unknown patient')}</strong><small>{a.patientId?.email ?? ''}</small></div></div></td><td className="id-cell">{a._id.slice(-8).toUpperCase()}</td><td>{a.doctorId?.userId?.fullName ?? tr('Unassigned')}</td><td><strong>{fmtTime(a.startAt)}</strong><small className="date-sub">{fmtDate(a.startAt)}</small></td><td><span className={`status status-${a.status.replaceAll('_','-')}`}><i/>{tr(a.status.replaceAll('_',' '))}</span></td></tr>)}
         {!appointments.length && <tr><td colSpan={5} className="empty-state">{apiError ? tr('Recent appointments could not be loaded.') : tr('No appointments to display yet.')}</td></tr>}
       </tbody></table></div>
       <div className="table-footer"><span>{tr('Showing')} <strong>{appointments.length}</strong> {tr('recent records')}</span><button className="secondary-btn" onClick={()=>location.href='/appointments'}>{tr('Manage appointments')} <ChevronRight size={16}/></button></div>

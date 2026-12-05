@@ -1,4 +1,4 @@
-import { tr } from '../../lib/i18n';
+import { tr, fmtDateTime } from '../../lib/i18n';
 import { useEffect, useState } from 'react';
 import { Activity, CalendarDays, FileText, FlaskConical, Pill } from 'lucide-react';
 import { api } from '../../api';
@@ -23,7 +23,7 @@ export default function PatientTimelinePanel() {
     {error && <div className="notice"><Activity size={17}/><span>{error}</span></div>}
     {loading ? <div className="empty-state">{tr('Loading your timeline…')}</div> : !entries.length ? <div className="empty-state">{tr('Nothing recorded yet.')}</div> : <ol className="timeline-list">{entries.map((entry) => {
       const Icon = icon[entry.type];
-      return <li key={`${entry.type}-${entry.id}`} className={`timeline-item timeline-${entry.type}`}><div className="timeline-icon"><Icon size={16}/></div><div className="timeline-body"><div className="timeline-head"><strong>{entry.title}</strong><span className="timeline-kind">{tr(label[entry.type])}</span></div>{entry.subtitle && <p>{entry.subtitle}</p>}<small><span dir="ltr">{new Date(entry.at).toLocaleString()}</span>{entry.status ? ` · ${tr(entry.status.replaceAll('_', ' '))}` : ''}</small></div></li>;
+      return <li key={`${entry.type}-${entry.id}`} className={`timeline-item timeline-${entry.type}`}><div className="timeline-icon"><Icon size={16}/></div><div className="timeline-body"><div className="timeline-head"><strong>{entry.title}</strong><span className="timeline-kind">{tr(label[entry.type])}</span></div>{entry.subtitle && <p>{entry.subtitle}</p>}<small><span dir="ltr">{fmtDateTime(entry.at)}</span>{entry.status ? ` · ${tr(entry.status.replaceAll('_', ' '))}` : ''}</small></div></li>;
     })}</ol>}
   </section>;
 }

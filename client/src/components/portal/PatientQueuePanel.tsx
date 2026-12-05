@@ -1,4 +1,4 @@
-import { tr } from '../../lib/i18n';
+import { tr, fmtTime } from '../../lib/i18n';
 import { useEffect, useState } from 'react';
 import { Activity, Clock, Users } from 'lucide-react';
 import { api } from '../../api';
@@ -36,7 +36,7 @@ export default function PatientQueuePanel({ appointments }: { appointments: Port
     return () => { cancelled = true; window.clearInterval(timer); };
   }, [appointmentId]);
   if (!current) return null;
-  const time = new Date(current.startAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const time = fmtTime(current.startAt);
   return <section className="panel queue-panel"><div className="panel-heading"><div><h2><Users size={17}/> {tr('Your place in the queue')}</h2><p>{tr('Updates automatically while you wait.')}</p></div><span className="queue-time"><Clock size={15}/> <span dir="ltr">{time}</span></span></div>
     {error && <div className="notice"><Activity size={17}/><span>{error}</span></div>}
     {!queue ? <div className="empty-state">{tr('Loading your place…')}</div> : queue.serving

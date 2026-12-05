@@ -1,5 +1,5 @@
 import LanguageSwitch from '../components/LanguageSwitch';
-import { tr } from '../lib/i18n';
+import { tr, fmtDateTime } from '../lib/i18n';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowUpRight, Bell, CheckCircle2, ChevronDown, ChevronRight, Command, Menu, Search } from 'lucide-react';
@@ -77,7 +77,7 @@ export default function Topbar({ user, onMenu, onLogout }: { user: User; onMenu:
         <button className={`icon-btn notification-btn ${notificationsOpen?'notification-active':''}`} aria-label={tr('Notifications')} onClick={()=>{const open=!notificationsOpen;setNotificationsOpen(open);setSearchOpen(false);if(open)void loadNotifications();}}><Bell size={19}/>{unreadCount>0&&<i/>}</button>
         {notificationsOpen&&<div className="notification-menu"><div className="notification-heading"><div><strong>{tr('Notifications')}</strong><small>{unreadCount ? `${unreadCount} unread` : 'You’re all caught up'}</small></div><button type="button" className="text-link" disabled={!unreadCount} onClick={()=>void markAllRead()}>{tr('Mark all read')}</button></div>
           {notificationError&&<div className="notification-error">{notificationError}</div>}
-          <div className="notification-list">{notifications.map(item=><button type="button" className={`notification-item ${item.readAt?'is-read':'is-unread'}`} key={item._id} onClick={()=>void markRead(item)}><span className="notification-bullet"><Bell size={14}/></span><span className="notification-copy"><strong>{item.title}</strong><span>{item.message}</span><small>{new Date(item.createdAt).toLocaleString()}</small></span>{!item.readAt&&<i className="unread-dot"/>}</button>)}{!notifications.length&&!notificationError&&<div className="notification-empty"><span className="notification-empty-icon"><CheckCircle2 size={22}/></span><strong>{tr('No notifications yet')}</strong><small>{tr('Booking updates will appear here.')}</small></div>}</div>
+          <div className="notification-list">{notifications.map(item=><button type="button" className={`notification-item ${item.readAt?'is-read':'is-unread'}`} key={item._id} onClick={()=>void markRead(item)}><span className="notification-bullet"><Bell size={14}/></span><span className="notification-copy"><strong>{item.title}</strong><span>{item.message}</span><small>{fmtDateTime(item.createdAt)}</small></span>{!item.readAt&&<i className="unread-dot"/>}</button>)}{!notifications.length&&!notificationError&&<div className="notification-empty"><span className="notification-empty-icon"><CheckCircle2 size={22}/></span><strong>{tr('No notifications yet')}</strong><small>{tr('Booking updates will appear here.')}</small></div>}</div>
           <button type="button" className="notification-footer" onClick={()=>goTo('/appointments')}>{tr('Open appointments')} <ChevronRight size={14}/></button>
         </div>}
       </div>
