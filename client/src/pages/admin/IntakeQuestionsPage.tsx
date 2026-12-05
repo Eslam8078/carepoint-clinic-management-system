@@ -27,6 +27,8 @@ export default function IntakeQuestionsPage() {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState('');
   const [filter, setFilter] = useState('');
+  /** The row whose Arabic wording is being edited, with its draft values. */
+  const [arEdit, setArEdit] = useState<{ id: string; text: string; options: string } | null>(null);
 
   const load = () => { setLoadError(''); return Promise.all([api<Row[]>('/intake/admin/questions'), api<SpecialtyRow[]>('/admin/manage/specialties')])
     .then(([q, s]) => { setItems(q); setSpecialties(s); setSpecialtyId(cur => cur || s[0]?._id || ''); })
@@ -60,6 +62,18 @@ export default function IntakeQuestionsPage() {
       }) });
       setText(''); setTextAr(''); setOptionsText(''); setOptionsArText(''); setRedFlagOptions([]); setRequired(false); setType('single');
       setNotice(tr('Question added.')); await load();
+    } catch (err) { setError(err instanceof Error ? err.message : tr('Unable to save the question')); } finally { setBusy(''); }
+  }
+  async function saveArabic(item: Row) {
+    if (!arEdit) return;
+    setBusy(item._id); setError(''); setNotice('');
+    try {
+      const lines = arEdit.options.split('\n').map((o) => o.trim()).filter(Boolean);
+      await api(`/intake/admin/questions/${item._id}`, { method: 'PATCH', body: JSON.stringify({
+        textAr: arEdit.text.trim(),
+        optionsAr: typeOf(item) === 'text' ? undefined : lines,
+      }) });
+      setArEdit(null); setNotice(tr('Arabic wording saved.')); await load();
     } catch (err) { setError(err instanceof Error ? err.message : tr('Unable to save the question')); } finally { setBusy(''); }
   }
   async function toggle(item: Row) {
@@ -109,17 +123,26 @@ export default function IntakeQuestionsPage() {
       {grouped.map(group => <div key={group.name} className="question-group">
         <div className="question-group-head"><MessageSquareText size={16}/><strong>{group.name}</strong><span>{group.rows.length} {group.rows.length === 1 ? tr('question') : tr('questions')}</span></div>
         <div className="table-overflow"><table><thead><tr><th>{tr('Question')}</th><th>{tr('Type')}</th><th>{tr('Answers')}</th><th>{tr('Status')}</th><th>{tr('Action')}</th></tr></thead><tbody>
-          {group.rows.map(item => {
+          {group.rows.flatMap(item => {
             const itemType = typeOf(item);
-            return <tr key={item._id}>
+            const editing = arEdit?.id === item._id;
+            return [<tr key={item._id}>
               <td><strong dir="auto">{item.text}</strong>{item.textAr && <><br/><span dir="rtl">{item.textAr}</span></>}<br/><small>{item.required ? tr('Required') : tr('Optional')}</small></td>
               <td>{typeLabel(itemType)}</td>
               <td>{itemType === 'text'
                 ? <small className="field-hint">{tr('The patient writes the answer.')}</small>
                 : <><div className="option-chip-row">{item.options.map(option => { const flagged = item.redFlagOptions?.includes(option) ?? false; return <button type="button" key={option} className={flagged ? 'option-chip option-red option-chip-btn' : 'option-chip option-chip-btn'} disabled={busy === item._id} title={tr('Click to mark this answer as a red flag')} aria-pressed={flagged} onClick={() => void toggleRedFlag(item, option)}>{option}</button>; })}</div>{item.optionsAr?.length ? <div className="option-chip-row">{item.optionsAr.map((option, index) => <span key={index} className="option-chip" dir="rtl">{option}</span>)}</div> : null}<small className="field-hint">{tr('Click an answer to mark it as a red flag for the doctor.')}</small></>}</td>
               <td><span className={`status ${item.isActive ? 'status-confirmed' : 'status-cancelled'}`}><i/>{item.isActive ? tr('Active') : tr('Inactive')}</span></td>
-              <td><button className="text-link" disabled={busy === item._id} onClick={() => void toggle(item)}>{item.isActive ? tr('Deactivate') : tr('Activate')}</button><button className="text-link danger-link" disabled={busy === item._id} onClick={() => void remove(item)}>{tr('Delete')}</button></td>
-            </tr>;
+              <td><button className="text-link" disabled={busy === item._id} onClick={() => void toggle(item)}>{item.isActive ? tr('Deactivate') : tr('Activate')}</button><button className="text-link" disabled={busy === item._id} onClick={() => setArEdit(editing ? null : { id: item._id, text: item.textAr ?? '', options: (item.optionsAr ?? []).join('\n') })}>{tr('Edit Arabic')}</button><button className="text-link danger-link" disabled={busy === item._id} onClick={() => void remove(item)}>{tr('Delete')}</button></td>
+            </tr>,
+            editing ? <tr key={`${item._id}-ar`} className="ar-edit-row"><td colSpan={5}>
+              <div className="form-grid">
+                <label className="form-wide">{tr('Question in Arabic')}<input dir="rtl" maxLength={300} value={arEdit.text} onChange={(e) => setArEdit({ ...arEdit, text: e.target.value })}/></label>
+                {itemType !== 'text' && <label className="form-wide">{tr('Answer options in Arabic')}<textarea dir="rtl" rows={4} value={arEdit.options} onChange={(e) => setArEdit({ ...arEdit, options: e.target.value })} placeholder={tr('Same order as the options above')}/></label>}
+                <div className="form-wide"><button type="button" className="primary-btn" disabled={busy === item._id} onClick={() => void saveArabic(item)}>{tr('Save')}</button> <button type="button" className="secondary-btn" onClick={() => setArEdit(null)}>{tr('Cancel')}</button></div>
+              </div>
+            </td></tr> : null,
+          ];
           })}
         </tbody></table></div>
       </div>)}
