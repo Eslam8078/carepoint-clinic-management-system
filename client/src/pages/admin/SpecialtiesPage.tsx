@@ -1,4 +1,5 @@
 import { tr } from '../../lib/i18n';
+import LoadError from '../../components/LoadError';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Activity, Check } from 'lucide-react';
 import { api } from '../../api';
@@ -9,9 +10,10 @@ export default function SpecialtiesPage() {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [error, setError] = useState('');
+  const [loadError, setLoadError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState('');
-  const load = () => api<SpecialtyRow[]>('/admin/manage/specialties').then(setItems).catch(e=>setError(e instanceof Error ? e.message : tr('Unable to load specialties')));
+  const load = () => { setLoadError(''); return api<SpecialtyRow[]>('/admin/manage/specialties').then(setItems).catch(e=>setLoadError(e instanceof Error ? e.message : tr('Unable to load specialties'))); };
   useEffect(()=>{void load();},[]);
   async function create(e: FormEvent) {
     e.preventDefault(); setBusy('create'); setError(''); setNotice('');
@@ -24,8 +26,8 @@ export default function SpecialtiesPage() {
     catch(e){setError(e instanceof Error?e.message:tr('Unable to update specialty'));}finally{setBusy('');}
   }
   return <div className="page simple-page"><div className="page-heading"><div><div className="eyebrow">{tr('CLINIC CONFIGURATION')}</div><h1>{tr('Specialties')}</h1><p>{tr('Maintain the specialties available for doctor profiles and appointment discovery.')}</p></div><button className="secondary-btn" onClick={()=>void load()}><Activity size={16}/> {tr('Refresh')}</button></div>
-    {error&&<div className="notice"><Activity size={17}/><span>{error}</span></div>}{notice&&<div className="notice success-notice"><Check size={17}/><span>{notice}</span></div>}
+    {loadError&&<LoadError message={loadError} onRetry={()=>void load()}/>}{error&&<div className="notice"><Activity size={17}/><span>{error}</span></div>}{notice&&<div className="notice success-notice"><Check size={17}/><span>{notice}</span></div>}
     <section className="panel form-panel"><div className="panel-heading"><div><h2>{tr('Add a specialty')}</h2><p>{tr('Specialty names must be unique.')}</p></div></div><form className="admin-form" onSubmit={create}><label>{tr('Specialty name')}<input value={name} onChange={e=>setName(e.target.value)} minLength={2} maxLength={100} required/></label><label>{tr('Description (optional)')}<input value={description} onChange={e=>setDescription(e.target.value)} maxLength={1000}/></label><div className="form-wide form-actions"><button className="primary-btn" disabled={busy==='create'}>{busy==='create'?tr('Saving…'):tr('Create specialty')}</button></div></form></section>
-    <section className="panel table-panel"><div className="panel-heading"><div><h2>{tr('Available specialties')}</h2><p>{items.length} records</p></div></div><div className="table-overflow"><table><thead><tr><th>{tr('Name')}</th><th>{tr('Description')}</th><th>{tr('Status')}</th><th>{tr('Action')}</th></tr></thead><tbody>{items.map(item=><tr key={item._id}><td><strong>{item.name}</strong></td><td>{(item as any).description||'—'}</td><td><span className={`status ${item.isActive===false?'status-cancelled':'status-confirmed'}`}><i/>{item.isActive===false?tr('Inactive'):tr('Active')}</span></td><td><button className={`text-link ${item.isActive!==false?'danger-link':''}`} disabled={busy===item._id} onClick={()=>void toggle(item)}>{busy===item._id?tr('Saving…'):item.isActive===false?tr('Activate'):tr('Deactivate')}</button></td></tr>)}{!items.length&&<tr><td colSpan={4} className="empty-state">{tr('No specialties created yet.')}</td></tr>}</tbody></table></div></section>
+    <section className="panel table-panel"><div className="panel-heading"><div><h2>{tr('Available specialties')}</h2><p>{items.length} records</p></div></div><div className="table-overflow"><table><thead><tr><th>{tr('Name')}</th><th>{tr('Description')}</th><th>{tr('Status')}</th><th>{tr('Action')}</th></tr></thead><tbody>{items.map(item=><tr key={item._id}><td><strong>{item.name}</strong></td><td>{(item as any).description||'—'}</td><td><span className={`status ${item.isActive===false?'status-cancelled':'status-confirmed'}`}><i/>{item.isActive===false?tr('Inactive'):tr('Active')}</span></td><td><button className={`text-link ${item.isActive!==false?'danger-link':''}`} disabled={busy===item._id} onClick={()=>void toggle(item)}>{busy===item._id?tr('Saving…'):item.isActive===false?tr('Activate'):tr('Deactivate')}</button></td></tr>)}{!items.length&&<tr><td colSpan={4} className="empty-state">{loadError?tr('Records could not be loaded. Use Try again above.'):tr('No specialties created yet.')}</td></tr>}</tbody></table></div></section>
   </div>;
 }

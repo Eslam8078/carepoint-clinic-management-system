@@ -1,20 +1,26 @@
 import { tr } from '../lib/i18n';
 import { NavLink } from 'react-router-dom';
-import { ChevronDown, ChevronRight, CircleHelp, HeartPulse, LayoutDashboard, LogOut, Settings2, Stethoscope, Users, CalendarDays, Activity } from 'lucide-react';
+import { BarChart3, CalendarClock, ChevronDown, ChevronRight, CircleHelp, ClipboardList, HeartPulse, LayoutDashboard, LogOut, MessageSquareText, Settings2, ShieldCheck, Stethoscope, Users, CalendarDays } from 'lucide-react';
 import { initials } from '../lib/identity';
 import type { User } from '../types';
 
-const navItems = [
-  { to: '/', label: 'Overview', icon: LayoutDashboard, end: true },
-  { to: '/appointments', label: 'Appointments', icon: CalendarDays },
-  { to: '/doctors', label: 'Doctors & staff', icon: Stethoscope },
-  { to: '/schedules', label: 'Doctor schedules', icon: CalendarDays },
-  { to: '/patients', label: 'Patients', icon: Users },
-  { to: '/specialties', label: 'Specialties', icon: HeartPulse },
-  { to: '/intake-questions', label: 'Intake questions', icon: Activity },
-  { to: '/reports', label: 'Reports', icon: Activity },
-  { to: '/clinical', label: 'Clinical records', icon: Activity },
-  { to: '/audit', label: 'Audit history', icon: Activity },
+const navGroups = [
+  { label: 'CLINIC', items: [
+    { to: '/', label: 'Overview', icon: LayoutDashboard, end: true },
+    { to: '/appointments', label: 'Appointments', icon: CalendarDays },
+    { to: '/patients', label: 'Patients', icon: Users },
+    { to: '/clinical', label: 'Clinical records', icon: ClipboardList },
+  ] },
+  { label: 'TEAM & SETUP', items: [
+    { to: '/doctors', label: 'Doctors & staff', icon: Stethoscope },
+    { to: '/schedules', label: 'Doctor schedules', icon: CalendarClock },
+    { to: '/specialties', label: 'Specialties', icon: HeartPulse },
+    { to: '/intake-questions', label: 'Intake questions', icon: MessageSquareText },
+  ] },
+  { label: 'INSIGHTS', items: [
+    { to: '/reports', label: 'Reports', icon: BarChart3 },
+    { to: '/audit', label: 'Audit history', icon: ShieldCheck },
+  ] },
 ];
 
 export default function Sidebar({ user, clinicName, onLogout, mobileOpen, closeMobile }: { user: User; clinicName: string; onLogout: () => void; mobileOpen: boolean; closeMobile: () => void }) {
@@ -23,8 +29,7 @@ export default function Sidebar({ user, clinicName, onLogout, mobileOpen, closeM
     <aside className={`sidebar ${mobileOpen ? 'sidebar-open' : ''}`}>
       <div className="brand"><div className="brand-mark"><HeartPulse size={22}/></div><span>carepoint<span className="brand-dot">.</span></span></div>
       <div className="workspace-switch"><div className="workspace-icon"><Stethoscope size={17}/></div><div><strong>{clinicName}</strong><small>{tr('Clinic workspace')}</small></div><ChevronDown size={15} className="subtle-icon"/></div>
-      <div className="nav-caption">{tr('WORKSPACE')}</div>
-      <nav className="nav-list">{navItems.map(item => <NavLink key={item.to} to={item.to} end={item.end} onClick={closeMobile} className={({isActive})=>`nav-link ${isActive?'active':''}`}><item.icon size={18}/><span>{tr(item.label)}</span></NavLink>)}</nav>
+      <div className="sidebar-nav-scroll">{navGroups.map(group => <div key={group.label} className="nav-group"><div className="nav-caption">{tr(group.label)}</div><nav className="nav-list">{group.items.map(item => <NavLink key={item.to} to={item.to} end={item.end} onClick={closeMobile} className={({isActive})=>`nav-link ${isActive?'active':''}`}><item.icon size={18}/><span>{tr(item.label)}</span></NavLink>)}</nav></div>)}</div>
       <div className="nav-caption nav-caption-bottom">{tr('PREFERENCES')}</div>
       <NavLink to="/settings" onClick={closeMobile} className={({isActive})=>`nav-link ${isActive?'active':''}`}><Settings2 size={18}/><span>{tr('Settings')}</span></NavLink>
       <div className="sidebar-bottom">
