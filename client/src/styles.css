@@ -144,10 +144,11 @@ html[dir='rtl'] input[type='email'], html[dir='rtl'] input[type='password'], htm
 .intake-option { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border: 1px solid #d5dde5; border-radius: 999px; cursor: pointer; background: #fff; }
 .intake-option.selected { border-color: #0f766e; background: #e6f6f3; color: #0b5d56; }
 .required-mark { color: #c0392b; }
-.intake-answers { margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: #f1f8f7; border: 1px solid #cfe7e3; font-size: 13px; }
+.intake-answers { margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: #f1f8f7; border: 1px solid #cfe7e3; font-size: 13px; max-width: 42ch; }
 .intake-answers ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
 .intake-answers li { display: flex; flex-direction: column; }
-.intake-answers li span { color: #5c6b78; }
+.intake-answers li span { color: #5c6b78; overflow-wrap: anywhere; }
+.intake-answers li b { overflow-wrap: anywhere; }
 .check-field { display: flex; align-items: center; gap: 8px; }
 .admin-form label.check-field { flex-direction: row; display: flex; align-items: center; gap: 8px; justify-content: flex-start; }
 .admin-form label.check-field input { width: auto; }
