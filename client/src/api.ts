@@ -1,3 +1,5 @@
+import { trServer } from './lib/serverMessages';
+
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:4000/api/v1';
 
 export type Membership = { clinicId: string; clinicName: string; timezone: string; role: string };
@@ -63,6 +65,6 @@ export async function api<T>(path: string, options: RequestInit = {}, retried = 
     if (await silentRefresh()) return api<T>(path, options, true);
   }
   const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(firstErrorMessage(body) ?? 'Request failed');
+  if (!response.ok) throw new Error(trServer(firstErrorMessage(body) ?? 'Request failed'));
   return body.data as T;
 }

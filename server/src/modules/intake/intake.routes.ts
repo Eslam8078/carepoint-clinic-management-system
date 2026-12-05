@@ -16,7 +16,7 @@ intakeRouter.get('/questions', authorize('patient'), asyncHandler(async (req, re
   const doctorId = String(req.query.doctorId ?? '');
   if (!mongoose.isValidObjectId(doctorId)) throw new HttpError(400, 'A valid doctorId is required');
   const data = await questionsForDoctor(String(clinicIdOf(req)), doctorId);
-  res.json({ data: data.map((q) => ({ _id: q._id, text: q.text, type: q.type ?? (q.allowMultiple ? 'multi' : 'single'), options: q.options, allowMultiple: q.allowMultiple, required: q.required })) });
+  res.json({ data: data.map((q) => ({ _id: q._id, text: q.text, textAr: q.textAr, type: q.type ?? (q.allowMultiple ? 'multi' : 'single'), options: q.options, optionsAr: q.optionsAr ?? [], allowMultiple: q.allowMultiple, required: q.required })) });
 }));
 
 /** Admin: manage the clinic's question bank. */

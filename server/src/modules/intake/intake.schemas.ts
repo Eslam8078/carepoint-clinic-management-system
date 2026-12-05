@@ -6,6 +6,8 @@ const intakeType = z.enum(['single', 'multi', 'text']);
 export const createIntakeQuestionSchema = z.object({
   specialtyId: objectId,
   text: z.string().trim().min(3).max(300),
+  textAr: z.string().trim().max(300).optional(),
+  optionsAr: z.array(z.string().trim().max(120)).max(10).optional(),
   type: intakeType.optional(),
   options: options.optional(),
   redFlagOptions: z.array(z.string().trim().min(1).max(120)).max(10).optional(),
@@ -29,6 +31,8 @@ export const createIntakeQuestionSchema = z.object({
 });
 export const updateIntakeQuestionSchema = z.object({
   text: z.string().trim().min(3).max(300),
+  textAr: z.string().trim().max(300),
+  optionsAr: z.array(z.string().trim().max(120)).max(10),
   type: intakeType,
   options: z.array(z.string().trim().min(1).max(120)).max(10),
   redFlagOptions: z.array(z.string().trim().min(1).max(120)).max(10),

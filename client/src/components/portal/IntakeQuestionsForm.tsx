@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { ClipboardList } from 'lucide-react';
-import { tr } from '../../lib/i18n';
+import { tr, trValue } from '../../lib/i18n';
 
 export type IntakeQuestion = {
   _id: string;
   text: string;
+  textAr?: string;
   type?: 'single' | 'multi' | 'text';
   options: string[];
+  optionsAr?: string[];
   allowMultiple: boolean;
   required: boolean;
 };
@@ -32,13 +34,14 @@ export default function IntakeQuestionsForm({ doctorName, questions, busy, onSub
       {questions.map((q, index) => {
         const kind = kindOf(q);
         return <fieldset key={q._id} className="intake-question">
-          <legend><span className="intake-index">{index + 1}</span><span dir="auto">{q.text}</span>{q.required && <span className="required-mark"> *</span>}</legend>
+          <legend><span className="intake-index">{index + 1}</span><span dir="auto">{trValue(q.text, q.textAr)}</span>{q.required && <span className="required-mark"> *</span>}</legend>
           <small>{kind === 'text' ? tr('Write your answer') : kind === 'multi' ? tr('Choose all that apply') : tr('Choose one')}</small>
           {kind === 'text'
             ? <textarea className="intake-text" rows={3} maxLength={500} value={picked[q._id]?.[0] ?? ''} onChange={e => setPicked(prev => ({ ...prev, [q._id]: [e.target.value] }))} placeholder={tr('Type your answer…')}/>
-            : <div className="intake-options">{q.options.map(option => {
+            : <div className="intake-options">{q.options.map((option, optionIndex) => {
                 const checked = !!picked[q._id]?.includes(option);
-                return <label key={option} className={`intake-option ${checked ? 'selected' : ''}`}><input type={kind === 'multi' ? 'checkbox' : 'radio'} name={q._id} checked={checked} onChange={() => toggle(q, option)} onClick={() => { if (kind !== 'multi' && checked) toggle(q, option); }}/> {option}</label>;
+                // The answer is stored as the canonical option, so a past visit reads the same in both languages.
+                return <label key={option} className={`intake-option ${checked ? 'selected' : ''}`}><input type={kind === 'multi' ? 'checkbox' : 'radio'} name={q._id} checked={checked} onChange={() => toggle(q, option)} onClick={() => { if (kind !== 'multi' && checked) toggle(q, option); }}/> {trValue(option, q.optionsAr?.[optionIndex])}</label>;
               })}</div>}
         </fieldset>;
       })}

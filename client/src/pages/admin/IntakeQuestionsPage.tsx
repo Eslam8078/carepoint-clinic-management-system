@@ -6,7 +6,7 @@ import type { SpecialtyRow } from '../../types';
 import LoadError from '../../components/LoadError';
 
 type QuestionType = 'single' | 'multi' | 'text';
-type Row = { _id: string; text: string; type?: QuestionType; options: string[]; redFlagOptions?: string[]; allowMultiple: boolean; required: boolean; isActive: boolean; specialtyId?: { _id: string; name: string; nameAr?: string } };
+type Row = { _id: string; text: string; textAr?: string; type?: QuestionType; options: string[]; optionsAr?: string[]; redFlagOptions?: string[]; allowMultiple: boolean; required: boolean; isActive: boolean; specialtyId?: { _id: string; name: string; nameAr?: string } };
 
 const typeOf = (row: Row): QuestionType => row.type ?? (row.allowMultiple ? 'multi' : 'single');
 const typeLabel = (type: QuestionType) => type === 'text' ? tr('Written answer') : type === 'multi' ? tr('Several answers') : tr('Single answer');
@@ -17,7 +17,9 @@ export default function IntakeQuestionsPage() {
   const [specialtyId, setSpecialtyId] = useState('');
   const [type, setType] = useState<QuestionType>('single');
   const [text, setText] = useState('');
+  const [textAr, setTextAr] = useState('');
   const [optionsText, setOptionsText] = useState('');
+  const [optionsArText, setOptionsArText] = useState('');
   const [redFlagOptions, setRedFlagOptions] = useState<string[]>([]);
   const [required, setRequired] = useState(false);
   const [error, setError] = useState('');
@@ -32,6 +34,7 @@ export default function IntakeQuestionsPage() {
   useEffect(() => { void load(); }, []);
 
   const options = useMemo(() => optionsText.split('\n').map(o => o.trim()).filter(Boolean), [optionsText]);
+  const optionsAr = useMemo(() => optionsArText.split('\n').map(o => o.trim()).filter(Boolean), [optionsArText]);
   const visible = filter ? items.filter(item => item.specialtyId?._id === filter) : items;
   const grouped = useMemo(() => {
     const map = new Map<string, { name: string; rows: Row[] }>();
@@ -49,11 +52,13 @@ export default function IntakeQuestionsPage() {
     try {
       await api('/intake/admin/questions', { method: 'POST', body: JSON.stringify({
         specialtyId, text, type,
+        textAr: textAr.trim() || undefined,
+        optionsAr: type === 'text' || !optionsAr.length ? undefined : optionsAr,
         options: type === 'text' ? undefined : options,
         redFlagOptions: type === 'text' ? undefined : redFlagOptions.filter(o => options.includes(o)),
         allowMultiple: type === 'multi', required, order: items.length + 1,
       }) });
-      setText(''); setOptionsText(''); setRedFlagOptions([]); setRequired(false); setType('single');
+      setText(''); setTextAr(''); setOptionsText(''); setOptionsArText(''); setRedFlagOptions([]); setRequired(false); setType('single');
       setNotice(tr('Question added.')); await load();
     } catch (err) { setError(err instanceof Error ? err.message : tr('Unable to save the question')); } finally { setBusy(''); }
   }
@@ -86,7 +91,9 @@ export default function IntakeQuestionsPage() {
         <label>{tr('Specialty')}<select value={specialtyId} onChange={e => setSpecialtyId(e.target.value)} required>{specialties.map(s => <option key={s._id} value={s._id}>{trValue(s.name, s.nameAr)}</option>)}</select></label>
         <label>{tr('Question type')}<select value={type} onChange={e => { const next = e.target.value as QuestionType; setType(next); if (next === 'text') { setOptionsText(''); setRedFlagOptions([]); } }}><option value="single">{tr('Single answer')}</option><option value="multi">{tr('Several answers')}</option><option value="text">{tr('Written answer')}</option></select></label>
         <label className="form-wide">{tr('Question')}<input value={text} onChange={e => setText(e.target.value)} minLength={3} maxLength={300} required/></label>
+        <label className="form-wide">{tr('Question in Arabic (optional)')}<input value={textAr} onChange={e => setTextAr(e.target.value)} maxLength={300} dir="rtl"/></label>
         {type !== 'text' && <label className="form-wide">{tr('Answer options')}<textarea rows={4} value={optionsText} onChange={e => setOptionsText(e.target.value)} required placeholder={tr('One option per line, 2 to 10 options')}/></label>}
+        {type !== 'text' && <label className="form-wide">{tr('Answer options in Arabic (optional)')}<textarea rows={4} value={optionsArText} onChange={e => setOptionsArText(e.target.value)} dir="rtl" placeholder={tr('Same order as the options above')}/></label>}
         {type === 'text' && <p className="form-wide field-hint">{tr('The patient writes their own answer. Nothing else to set.')}</p>}
         <label className="check-field"><input type="checkbox" checked={required} onChange={e => setRequired(e.target.checked)}/> {tr('Required')}</label>
         {type !== 'text' && options.length > 0 && <div className="form-wide"><p className="field-hint">{tr('Mark any answer that should alert the doctor (a red flag).')}</p><div className="option-check-list">{options.map(option => <label className="check-field" key={option}><input type="checkbox" checked={redFlagOptions.includes(option)} onChange={e => setRedFlagOptions(current => e.target.checked ? [...current, option] : current.filter(item => item !== option))}/> {option}</label>)}</div></div>}
@@ -105,11 +112,11 @@ export default function IntakeQuestionsPage() {
           {group.rows.map(item => {
             const itemType = typeOf(item);
             return <tr key={item._id}>
-              <td><strong dir="auto">{item.text}</strong><br/><small>{item.required ? tr('Required') : tr('Optional')}</small></td>
+              <td><strong dir="auto">{item.text}</strong>{item.textAr && <><br/><span dir="rtl">{item.textAr}</span></>}<br/><small>{item.required ? tr('Required') : tr('Optional')}</small></td>
               <td>{typeLabel(itemType)}</td>
               <td>{itemType === 'text'
                 ? <small className="field-hint">{tr('The patient writes the answer.')}</small>
-                : <><div className="option-chip-row">{item.options.map(option => { const flagged = item.redFlagOptions?.includes(option) ?? false; return <button type="button" key={option} className={flagged ? 'option-chip option-red option-chip-btn' : 'option-chip option-chip-btn'} disabled={busy === item._id} title={tr('Click to mark this answer as a red flag')} aria-pressed={flagged} onClick={() => void toggleRedFlag(item, option)}>{option}</button>; })}</div><small className="field-hint">{tr('Click an answer to mark it as a red flag for the doctor.')}</small></>}</td>
+                : <><div className="option-chip-row">{item.options.map(option => { const flagged = item.redFlagOptions?.includes(option) ?? false; return <button type="button" key={option} className={flagged ? 'option-chip option-red option-chip-btn' : 'option-chip option-chip-btn'} disabled={busy === item._id} title={tr('Click to mark this answer as a red flag')} aria-pressed={flagged} onClick={() => void toggleRedFlag(item, option)}>{option}</button>; })}</div>{item.optionsAr?.length ? <div className="option-chip-row">{item.optionsAr.map((option, index) => <span key={index} className="option-chip" dir="rtl">{option}</span>)}</div> : null}<small className="field-hint">{tr('Click an answer to mark it as a red flag for the doctor.')}</small></>}</td>
               <td><span className={`status ${item.isActive ? 'status-confirmed' : 'status-cancelled'}`}><i/>{item.isActive ? tr('Active') : tr('Inactive')}</span></td>
               <td><button className="text-link" disabled={busy === item._id} onClick={() => void toggle(item)}>{item.isActive ? tr('Deactivate') : tr('Activate')}</button><button className="text-link danger-link" disabled={busy === item._id} onClick={() => void remove(item)}>{tr('Delete')}</button></td>
             </tr>;
