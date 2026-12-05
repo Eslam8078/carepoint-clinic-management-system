@@ -70,8 +70,12 @@ const resetLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 10, standardHe
 authRouter.post('/password-reset/request', resetLimiter, asyncHandler(async (req, res) => {
   const { email } = z.object({ email: z.string().trim().email('Enter a valid email address').max(254) }).strict().parse(req.body);
   // Say so plainly instead of pretending a link went out when no mail can be sent at all.
+  const mail = mailStatus();
+  if (mail.configured && mail.delivery === 'failing') {
+    return void res.status(503).json({ error: { message: 'Email delivery is failing for this clinic right now, so a reset link cannot be sent. Ask your clinic to send you a reset link from the staff side.', reason: 'delivery_failing', requestId: req.requestId } });
+  }
   if (!isMailConfigured()) {
-    const status = mailStatus();
+    const status = mail;
     return void res.status(503).json({
       error: {
         message: status.reason === 'sender_address_not_set'

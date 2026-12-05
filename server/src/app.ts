@@ -41,7 +41,7 @@ app.use(morgan(env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 app.use('/api/v1/auth', rateLimit({ windowMs: 15 * 60 * 1000, limit: 100, standardHeaders: true, legacyHeaders: false }), authRouter);
 app.get('/api/v1/health', (_req, res) => {
   const mail = mailStatus();
-  res.json({ data: { status: 'ok', timestamp: new Date().toISOString(), mailConfigured: mail.configured, mailReason: mail.reason, paymentsConfigured: Boolean(env.PAYMOB_SECRET_KEY) } });
+  res.json({ data: { status: 'ok', timestamp: new Date().toISOString(), mailConfigured: mail.configured, mailReason: mail.reason, mailDelivery: mail.delivery, paymentsConfigured: Boolean(env.PAYMOB_SECRET_KEY) } });
 });
 app.get('/api/v1/health/ready', (_req, res) => {
   const ready = mongoose.connection.readyState === 1;
