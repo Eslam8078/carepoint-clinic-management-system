@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
+import { createHash, randomBytes } from 'node:crypto';
 import mongoose from 'mongoose';
 import { z } from 'zod';
 import { authenticate, requireTenant, authorize, clinicIdOf } from '../../middleware/authenticate.js';
@@ -18,6 +19,9 @@ import { notifyAppointmentParties } from '../notifications/notification.service.
 import { AuditLog } from '../clinical/clinical.models.js';
 import { IntakeQuestion } from '../intake/intake.model.js';
 import { closePatientAccount } from '../auth/auth.service.js';
+import { PasswordReset } from '../auth/session.model.js';
+import { env } from '../../config/env.js';
+import { mailStatus, sendMail } from '../auth/mailer.js';
 
 export const managementRouter = Router();
 managementRouter.use(authenticate, requireTenant, authorize('admin'));
@@ -325,4 +329,37 @@ managementRouter.delete('/appointments/:id', asyncHandler(async (req, res) => {
   await Appointment.deleteOne({ _id: appointment._id, clinicId });
   await AuditLog.create({ clinicId, actorId: req.auth!.userId, action: 'appointment_deleted', resource: 'appointment', resourceId: req.params.id, patientId: appointment.patientId, ipAddress: req.ip });
   res.json({ data: { deleted: true } });
+}));
+
+/**
+ * Staff-side password reset. The clinic issues a one-hour link and hands it to the patient,
+ * so a locked-out patient never depends on email delivery. The patient sets their own password.
+ */
+managementRouter.post('/patients/:id/password-reset-link', asyncHandler(async (req, res) => {
+  const clinicId = clinicIdOf(req);
+  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(400, 'Invalid patient identifier');
+  const membership = await ClinicMembership.findOne({ userId: req.params.id, clinicId, role: 'patient' });
+  if (!membership) throw new HttpError(404, 'Patient not found in this clinic');
+  const user = await User.findOne({ _id: req.params.id, isActive: true }).select('_id');
+  if (!user) throw new HttpError(404, 'This patient account is closed');
+  const token = randomBytes(32).toString('base64url');
+  const expiresAt = new Date(Date.now() + 3600_000);
+  await PasswordReset.create({ userId: user._id, tokenHash: createHash('sha256').update(token).digest('hex'), expiresAt });
+  await AuditLog.create({ clinicId, actorId: req.auth!.userId, action: 'password_reset_link_issued', resource: 'user', resourceId: String(user._id), patientId: user._id, ipAddress: req.ip });
+  const base = env.APP_ORIGIN ?? env.CLIENT_ORIGIN;
+  res.status(201).json({ data: { url: `${base}/reset-password?token=${token}`, expiresAt: expiresAt.toISOString() } });
+}));
+
+/** A plain test message so a clinic can prove delivery works before trusting it with patients. */
+managementRouter.post('/mail-test', asyncHandler(async (req, res) => {
+  const input = z.object({ to: z.string().trim().email('Enter a valid email address').max(254) }).strict().parse(req.body);
+  const status = mailStatus();
+  if (!status.configured) {
+    throw new HttpError(503, status.reason === 'sender_address_not_set'
+      ? 'MAIL_FROM is still a placeholder address, so mail would bounce or land in spam. Set a real sender address first.'
+      : 'No mail transport is configured on this deployment.');
+  }
+  await sendMail({ to: input.to, subject: 'CarePoint test', text: 'Email sending works.' });
+  await AuditLog.create({ clinicId: clinicIdOf(req), actorId: req.auth!.userId, action: 'mail_test_sent', resource: 'mail', resourceId: input.to, ipAddress: req.ip });
+  res.json({ data: { sent: true, to: input.to, from: env.MAIL_FROM } });
 }));

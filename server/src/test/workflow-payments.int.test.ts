@@ -71,6 +71,10 @@ describe('Scenario A: full clinic journey through the HTTP API', () => {
   it('doctor completes the visit, writes record, prescription, lab request; lab result recorded', async () => {
     const st = (status: string) => request(app).patch(`/api/v1/appointments/${ctx.appointmentId}/doctor-status`).set(ctx.doctor).send({ status });
     expect((await st('completed')).status).toBe(409); // cannot skip states
+    // A visit can only be checked in on its own day; this booking is in the future, so it is refused first.
+    expect((await st('checked_in')).status).toBe(409);
+    const { Appointment } = await import('../modules/appointments/appointment.model.js');
+    await Appointment.updateOne({ _id: ctx.appointmentId }, { $set: { startAt: new Date(), endAt: new Date(Date.now() + 1800_000) } });
     expect((await st('checked_in')).status).toBe(200);
     expect((await st('in_progress')).status).toBe(200);
     expect((await st('completed')).status).toBe(200);

@@ -8,7 +8,29 @@ export const testOutbox: MailMessage[] = [];
 
 let transport: Transporter | undefined;
 
-export function isMailConfigured() { return env.NODE_ENV === 'test' || Boolean(env.SMTP_URL || (env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASS)); }
+/**
+ * A sender address on a real domain is part of being configured: mail from a `.local`
+ * placeholder is rejected or spam-foldered by every provider, so we do not pretend it works.
+ */
+function senderAddressIsUsable() {
+  const match = /<([^>]+)>/.exec(env.MAIL_FROM);
+  const address = (match ? match[1] : env.MAIL_FROM).trim().toLowerCase();
+  if (!address.includes('@')) return false;
+  const domain = address.split('@')[1];
+  return Boolean(domain) && !domain.endsWith('.local') && !domain.endsWith('.invalid') && !domain.endsWith('.example');
+}
+
+export type MailStatus = { configured: boolean; reason: 'ok' | 'no_transport' | 'sender_address_not_set' };
+
+export function mailStatus(): MailStatus {
+  if (env.NODE_ENV === 'test') return { configured: true, reason: 'ok' };
+  const hasTransport = Boolean(env.SMTP_URL || (env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASS));
+  if (!hasTransport) return { configured: false, reason: 'no_transport' };
+  if (!senderAddressIsUsable()) return { configured: false, reason: 'sender_address_not_set' };
+  return { configured: true, reason: 'ok' };
+}
+
+export function isMailConfigured() { return mailStatus().configured; }
 
 export async function sendMail(message: MailMessage) {
   if (env.NODE_ENV === 'test') { testOutbox.push(message); return; }

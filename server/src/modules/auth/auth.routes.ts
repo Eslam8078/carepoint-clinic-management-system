@@ -7,7 +7,7 @@ import mongoose from 'mongoose';
 import { AuditLog } from '../clinical/clinical.models.js';
 import { HttpError } from '../../utils/httpError.js';
 import { authenticate } from '../../middleware/authenticate.js';
-import { isMailConfigured } from './mailer.js';
+import { isMailConfigured, mailStatus } from './mailer.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { z } from 'zod';
 import { registerSchema, loginSchema, profileUpdateSchema, passwordChangeSchema } from './auth.schemas.js';
@@ -70,7 +70,18 @@ const resetLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 10, standardHe
 authRouter.post('/password-reset/request', resetLimiter, asyncHandler(async (req, res) => {
   const { email } = z.object({ email: z.string().trim().email('Enter a valid email address').max(254) }).strict().parse(req.body);
   // Say so plainly instead of pretending a link went out when no mail can be sent at all.
-  if (!isMailConfigured()) return void res.status(503).json({ error: { message: 'Email delivery is not set up for this clinic yet, so a reset link cannot be sent. Ask your clinic administrator to reset it for you.', requestId: req.requestId } });
+  if (!isMailConfigured()) {
+    const status = mailStatus();
+    return void res.status(503).json({
+      error: {
+        message: status.reason === 'sender_address_not_set'
+          ? 'Email reset is not available yet because the clinic has no verified sender address. Ask your clinic to send you a reset link from the staff side.'
+          : 'Email reset is not available yet because this clinic has no mail delivery set up. Ask your clinic to send you a reset link from the staff side.',
+        reason: status.reason,
+        requestId: req.requestId,
+      },
+    });
+  }
   try { await authService.requestPasswordReset(email); } catch (error) { console.error('Password reset email failed', error instanceof Error ? error.message : error); }
   res.status(202).json({ data: { message: 'If an account exists for this email, a reset link has been sent.' } });
 }));

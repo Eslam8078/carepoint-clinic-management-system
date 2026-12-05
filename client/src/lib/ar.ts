@@ -640,4 +640,9 @@ export const AR: Record<string, string> = {
   "Removes the block and its free slots; booked visits must be moved first.": "بيشيل فترة العمل والمواعيد الفاضية، ولازم تنقل الحجوزات الأول.",
   "Last status change undone.": "تم الرجوع عن آخر تغيير.",
   "Unable to undo that change": "مش قادرين نرجع عن التغيير ده.",
+  "Reset link created. Give it to the patient; it works for one hour.": "تم إنشاء لينك إعادة التعيين. ابعته للمريض، وصالح لمدة ساعة.",
+  "Unable to create a reset link": "مش قادرين نعمل لينك إعادة تعيين دلوقتي.",
+  "Creates a one-hour link the patient can use to set a new password.": "بيعمل لينك صالح ساعة المريض يغيّر بيه كلمة المرور.",
+  "Reset link": "لينك إعادة التعيين",
+  "Copy link": "انسخ اللينك",
 };
