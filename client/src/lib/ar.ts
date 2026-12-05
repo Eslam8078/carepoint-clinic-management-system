@@ -666,4 +666,7 @@ export const AR: Record<string, string> = {
   "A lab order already in progress or completed stays in the record.": "طلب التحليل الذي بدأ أو اكتمل يبقى في السجل.",
   "An invoice with a payment recorded cannot be deleted. Void it instead.": "لا يمكن حذف فاتورة مسجّل عليها دفع. ألغِها بدلاً من ذلك.",
   "Managed by the clinic administrator": "يديرها مسؤول العيادة",
+  "Edit": "تعديل",
+  "Save": "حفظ",
+  "Specialty updated.": "تم تحديث التخصص.",
 };
