@@ -114,7 +114,7 @@ html[dir='rtl'] .login-form label{text-align:right}
 
 @media(max-width:1200px){.sidebar{width:228px}.main-area{margin-left:228px}html[dir='rtl'] .main-area{margin-left:0;margin-right:228px}.page{padding:28px 24px 18px}.stat-card{padding:18px}.stat-value{font-size:28px}}
 @media(max-width:950px){.main-area{margin-left:0}html[dir='rtl'] .main-area{margin-right:0}html[dir='rtl'] .sidebar{transform:translateX(100%)}html[dir='rtl'] .sidebar-open{transform:translateX(0)}}
-@media(max-width:680px){.page{padding:22px 16px 14px}.page-heading h1{font-size:25px}.topbar{padding:0 14px}}
+@media(max-width:680px){.page{padding:22px 16px 14px}.page-heading h1{font-size:25px}.topbar{padding:0 14px}.breadcrumbs{display:none}}
 
 /* Small-text floor so nothing reads under 12px */
 small,.muted,.help-text{font-size:12.5px}
