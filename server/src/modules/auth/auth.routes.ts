@@ -6,7 +6,7 @@ import { User } from '../users/user.model.js';
 import mongoose from 'mongoose';
 import { AuditLog } from '../clinical/clinical.models.js';
 import { HttpError } from '../../utils/httpError.js';
-import { authenticate, authorize } from '../../middleware/authenticate.js';
+import { authenticate } from '../../middleware/authenticate.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { z } from 'zod';
 import { registerSchema, loginSchema, profileUpdateSchema, passwordChangeSchema } from './auth.schemas.js';
@@ -119,7 +119,7 @@ authRouter.patch('/me', authenticate, asyncHandler(async (req, res) => {
   }
 }));
 
-authRouter.post('/delete-account', authenticate, authorize('patient'), asyncHandler(async (req, res) => {
+authRouter.post('/delete-account', authenticate, asyncHandler(async (req, res) => {
   const { password } = z.object({ password: z.string().min(1, 'Enter your password').max(128) }).strict().parse(req.body);
   const result = await authService.deleteOwnAccount(String(req.auth!.userId), password, req.ip);
   res.clearCookie(authService.REFRESH_COOKIE, { ...cookieOptions(), maxAge: undefined });

@@ -152,8 +152,9 @@ export async function resetPassword(token: string, newPassword: string) {
  * so a deleted patient does not hold a place in a doctor's day.
  */
 export async function deleteOwnAccount(userId: string, password: string, ipAddress?: string) {
-  const user = await User.findById(userId).select('+passwordHash isActive');
+  const user = await User.findById(userId).select('+passwordHash isActive role');
   if (!user) throw new HttpError(404, 'Account not found');
+  if (user.role !== 'patient') throw new HttpError(403, 'Only patients can close their own account');
   if (!user.isActive) throw new HttpError(409, 'This account is already closed');
   if (!(await bcrypt.compare(password, user.passwordHash))) throw new HttpError(401, 'That password is not correct');
 
