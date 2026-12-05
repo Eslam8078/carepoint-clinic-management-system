@@ -225,3 +225,16 @@ html[dir='rtl'] .brand>span,html[dir='rtl'] .auth-brand>span,html[dir='rtl'] .lo
   .portal-tab{flex:1 1 auto;text-align:center}
   .question-group-head{padding:10px 14px}
 }
+
+/* Phone: records read as stacked cards instead of a sideways-scrolling table */
+@media(max-width:680px){
+  .table-overflow table{min-width:0}
+  .table-overflow thead{display:none}
+  .table-overflow tbody tr{display:block;border:1px solid #eef2f6;border-radius:12px;padding:12px 14px;margin:10px 14px;background:#fff}
+  .table-overflow tbody td{display:flex;align-items:center;justify-content:space-between;gap:14px;white-space:normal;border:0;padding:6px 0;text-align:start}
+  .table-overflow tbody td::before{content:attr(data-label);color:#8d98a7;font-size:11px;font-weight:600;flex:0 0 auto}
+  .table-overflow tbody td:first-child{border-bottom:1px solid #f1f4f8;padding-bottom:8px;margin-bottom:4px}
+  .table-overflow tbody tr:hover{background:#fff}
+  .table-overflow tbody td.empty-state{display:block;text-align:center;padding:18px 0}
+  .table-overflow tbody td.empty-state::before{content:''}
+}
