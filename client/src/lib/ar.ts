@@ -611,4 +611,8 @@ export const AR: Record<string, string> = {
   "question": "سؤال",
   "questions": "أسئلة",
   "specialties": "تخصصات",
+  "My schedule": "جدولي",
+  "Every visit assigned to you, with check-in and progress actions.": "كل زيارة مسندة إليك، مع تسجيل الحضور وتحديث حالة الكشف.",
+  "Records, prescriptions, lab orders and invoices for your patients.": "السجلات والروشتات وطلبات التحاليل والفواتير الخاصة بمرضاك.",
+  "Your professional details, password and language.": "بياناتك المهنية وكلمة المرور واللغة.",
 };
