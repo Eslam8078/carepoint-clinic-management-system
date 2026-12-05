@@ -15,7 +15,7 @@ const navGroups = [
     { to: '/doctors', label: 'Doctors & staff', icon: Stethoscope },
     { to: '/schedules', label: 'Doctor schedules', icon: CalendarClock },
     { to: '/specialties', label: 'Specialties', icon: HeartPulse },
-    { to: '/intake-questions', label: 'Intake questions', icon: MessageSquareText },
+    { to: '/intake-questions', label: 'Pre-visit questions', icon: MessageSquareText },
   ] },
   { label: 'INSIGHTS', items: [
     { to: '/reports', label: 'Reports', icon: BarChart3 },

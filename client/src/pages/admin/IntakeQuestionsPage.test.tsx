@@ -40,7 +40,7 @@ describe('IntakeQuestionsPage red flags', () => {
   it('keeps the red-flag picker in the add form tied to the typed options', async () => {
     mockLoad([]);
     render(<IntakeQuestionsPage />);
-    await screen.findByText('No intake questions yet.');
+    await screen.findByText('No questions for this specialty yet.');
     await userEvent.type(screen.getByLabelText('Answer options'), 'No\nWhen walking\nAt rest');
     const picker = screen.getByLabelText('At rest');
     await userEvent.click(picker);

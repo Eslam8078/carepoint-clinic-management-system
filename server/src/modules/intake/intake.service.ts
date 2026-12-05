@@ -26,6 +26,13 @@ export async function validateAnswers(clinicId: string, doctorId: unknown, submi
     if (!q) throw new HttpError(400, 'An answer refers to a question that does not belong to this doctor');
     if (seen.has(item.questionId)) throw new HttpError(400, 'A question was answered more than once');
     seen.add(item.questionId);
+    if (q.type === 'text') {
+      const written = item.answers.join(' ').replace(/\s+/g, ' ').trim();
+      if (!written) throw new HttpError(400, `Please answer: ${q.text}`);
+      if (written.length > 500) throw new HttpError(400, `That answer is too long for: ${q.text}`);
+      result.push({ questionId: q._id, question: q.text, answers: [written] });
+      continue;
+    }
     const answers = [...new Set(item.answers)];
     if (!q.allowMultiple && answers.length > 1) throw new HttpError(400, `Choose only one answer for: ${q.text}`);
     if (answers.some((a) => !q.options.includes(a))) throw new HttpError(400, `Invalid answer for: ${q.text}`);

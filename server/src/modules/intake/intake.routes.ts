@@ -16,7 +16,7 @@ intakeRouter.get('/questions', authorize('patient'), asyncHandler(async (req, re
   const doctorId = String(req.query.doctorId ?? '');
   if (!mongoose.isValidObjectId(doctorId)) throw new HttpError(400, 'A valid doctorId is required');
   const data = await questionsForDoctor(String(clinicIdOf(req)), doctorId);
-  res.json({ data: data.map((q) => ({ _id: q._id, text: q.text, options: q.options, allowMultiple: q.allowMultiple, required: q.required })) });
+  res.json({ data: data.map((q) => ({ _id: q._id, text: q.text, type: q.type ?? (q.allowMultiple ? 'multi' : 'single'), options: q.options, allowMultiple: q.allowMultiple, required: q.required })) });
 }));
 
 /** Admin: manage the clinic's question bank. */
@@ -27,12 +27,16 @@ intakeRouter.post('/admin/questions', authorize('admin'), asyncHandler(async (re
   const input = createIntakeQuestionSchema.parse(req.body);
   const clinicId = clinicIdOf(req);
   if (!await Specialty.exists({ _id: input.specialtyId, clinicId })) throw new HttpError(400, 'Specialty not found in this clinic');
-  res.status(201).json({ data: await IntakeQuestion.create({ ...input, clinicId }) });
+  const type = input.type ?? (input.allowMultiple ? 'multi' : 'single');
+  res.status(201).json({ data: await IntakeQuestion.create({ ...input, type, allowMultiple: type === 'multi', options: type === 'text' ? [] : input.options, redFlagOptions: type === 'text' ? [] : input.redFlagOptions, clinicId }) });
 }));
 intakeRouter.patch('/admin/questions/:id', authorize('admin'), asyncHandler(async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(400, 'Invalid question identifier');
   const input = updateIntakeQuestionSchema.parse(req.body);
-  const item = await IntakeQuestion.findOneAndUpdate({ _id: req.params.id, clinicId: clinicIdOf(req) }, { $set: input }, { new: true, runValidators: true }).lean();
+  const patch: Record<string, unknown> = { ...input };
+  if (input.type) patch.allowMultiple = input.type === 'multi';
+  if (input.type === 'text') { patch.options = []; patch.redFlagOptions = []; }
+  const item = await IntakeQuestion.findOneAndUpdate({ _id: req.params.id, clinicId: clinicIdOf(req) }, { $set: patch }, { new: true, runValidators: true }).lean();
   if (!item) throw new HttpError(404, 'Question not found');
   res.json({ data: item });
 }));

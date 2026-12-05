@@ -210,3 +210,18 @@ html[dir='rtl'] .brand>span,html[dir='rtl'] .auth-brand>span,html[dir='rtl'] .lo
   .table-tools .filter-btn{margin-inline:0;flex:1 1 100%;justify-content:center}
   .breadcrumbs{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:62%}
 }
+
+/* Question bank + intake answers */
+.question-group{margin-top:14px}
+.question-group:first-of-type{margin-top:4px}
+.question-group-head{display:flex;align-items:center;gap:8px;padding:11px 20px;background:#f7fafb;border-top:1px solid #eef2f6;border-bottom:1px solid #eef2f6;color:#3b4658;font-size:12px}
+.question-group-head strong{font-size:12.5px}
+.question-group-head span{margin-inline-start:auto;color:#8d98a7;font-size:11px}
+.intake-text{width:100%;border:1px solid #dfe5ed;border-radius:10px;padding:10px 12px;font-size:13px;font-family:inherit;color:#2b3547;resize:vertical;background:#fff}
+.intake-text:focus{outline:2px solid #8bd8cf;outline-offset:1px;border-color:#43b8a8}
+.intake-index{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:6px;background:#eaf7f5;color:#168f81;font-size:11px;font-weight:700;margin-inline-end:8px}
+@media(max-width:680px){
+  .portal-sections{flex-wrap:wrap;overflow:visible;mask-image:none;-webkit-mask-image:none}
+  .portal-tab{flex:1 1 auto;text-align:center}
+  .question-group-head{padding:10px 14px}
+}

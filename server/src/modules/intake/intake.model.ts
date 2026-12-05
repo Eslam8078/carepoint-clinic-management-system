@@ -4,7 +4,19 @@ const intakeQuestionSchema = new Schema({
   clinicId: { type: Schema.Types.ObjectId, ref: 'Clinic', required: true, index: true },
   specialtyId: { type: Schema.Types.ObjectId, ref: 'Specialty', required: true },
   text: { type: String, required: true, trim: true, maxlength: 300 },
-  options: { type: [{ type: String, trim: true, maxlength: 120 }], validate: (v: string[]) => v.length >= 2 && v.length <= 10 },
+  /** single = one answer, multi = several answers, text = the patient writes the answer. */
+  type: { type: String, enum: ['single', 'multi', 'text'], default: 'single' },
+  options: {
+    type: [{ type: String, trim: true, maxlength: 120 }],
+    default: [],
+    validate: {
+      validator: function (this: { type?: string }, v: string[]) {
+        if ((this.type ?? 'single') === 'text') return !v || v.length === 0;
+        return v.length >= 2 && v.length <= 10;
+      },
+      message: 'Provide 2 to 10 answer options',
+    },
+  },
   /** Options that should alert the doctor (a subset of options). */
   redFlagOptions: { type: [{ type: String, trim: true, maxlength: 120 }], default: [] },
   allowMultiple: { type: Boolean, default: false },
