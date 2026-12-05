@@ -17,8 +17,8 @@ export function detectRedFlags(questions: { text: string; redFlagOptions?: strin
 export function buildSummary(reason: string | undefined, answers: TriageAnswer[], flags: RedFlag[]): string {
   const parts: string[] = [];
   if (flags.length) parts.push(`RED FLAG: ${flags.map((f) => f.answer).join('; ')}.`);
-  if (reason?.trim()) parts.push(`Reason: ${reason.trim()}.`);
-  const lines = answers.map((a) => `${a.question.replace(/\?+$/, '')}: ${a.answers.join(', ')}`);
+  if (reason?.trim()) parts.push(`Reason: ${reason.trim().replace(/[.?!]+$/, '')}.`);
+  const lines = answers.map((a) => `${a.question.replace(/\?+$/, '')}: ${a.answers.map((x) => x.replace(/[.?!]+$/, '')).join(', ')}`);
   if (lines.length) parts.push(lines.join('. ') + '.');
   return parts.join(' ').slice(0, 1500);
 }
