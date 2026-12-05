@@ -30,7 +30,9 @@
 .slot-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .slot-button { border: 1px solid #b7e4de; border-radius: 8px; background: #effaf8; color: #18796f; padding: 8px 10px; font-size: 12px; cursor: pointer; }
 .slot-button:disabled { opacity: .6; cursor: wait; }
-.success-notice { border-color: #b6e5d2; }
+.success-notice { border-color: #b6e5d2; background: #edf9f3; color: #1d7a5d; }
+.field-error { color: #b42318; font-size: 11.5px; font-weight: 600; }
+input[aria-invalid='true'], select[aria-invalid='true'] { border-color: #e0a29c; background: #fffafa; }
 @media (max-width: 640px) { .portal-header { align-items: flex-start; flex-direction: column; } .portal-user { width: 100%; justify-content: space-between; } .portal-main { padding-top: 24px; } }
 
 
