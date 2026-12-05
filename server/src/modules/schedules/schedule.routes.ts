@@ -103,3 +103,30 @@ scheduleRouter.post('/doctors/:doctorId/generate-slots', authorize('admin'), asy
   }
   res.json({ data: { generatedCandidates: operations.length, skippedDuplicates: conflicts, timezone: tz, range: { from: input.from, to: input.to } } });
 }));
+
+/** Deleting a working block also clears the free slots it generated; booked visits are protected. */
+scheduleRouter.delete('/:id', authorize('admin', 'doctor'), asyncHandler(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(400, 'Invalid schedule identifier');
+  const clinicId = clinicIdOf(req);
+  const schedule = await DoctorSchedule.findOne({ _id: req.params.id, clinicId });
+  if (!schedule) throw new HttpError(404, 'Schedule not found');
+  if (req.auth!.role === 'doctor') {
+    const doctor = await Doctor.findById(schedule.doctorId).select('userId').lean();
+    if (!doctor || String(doctor.userId) !== req.auth!.userId) throw new HttpError(403, 'You can only delete your own schedule');
+  }
+  const booked = await TimeSlot.countDocuments({ clinicId, doctorId: schedule.doctorId, status: 'booked', startAt: { $gte: new Date() } });
+  if (booked > 0) throw new HttpError(409, `This doctor still has ${booked} booked slot(s). Cancel or move those appointments before deleting the schedule.`);
+  const tz = req.tenant!.timezone;
+  const [startHour, startMinute] = schedule.startTime.split(':').map(Number);
+  const [endHour, endMinute] = schedule.endTime.split(':').map(Number);
+  const openSlots = await TimeSlot.find({ clinicId, doctorId: schedule.doctorId, status: 'available', startAt: { $gte: new Date() } }).select('startAt').lean();
+  const removable = openSlots.filter((slot) => {
+    const parts = localParts(slot.startAt, tz);
+    const weekday = new Date(Date.UTC(parts.year, parts.month - 1, parts.day)).getUTCDay();
+    const minutes = parts.hour * 60 + parts.minute;
+    return weekday === schedule.dayOfWeek && minutes >= startHour * 60 + startMinute && minutes < endHour * 60 + endMinute;
+  }).map((slot) => slot._id);
+  if (removable.length > 0) await TimeSlot.deleteMany({ _id: { $in: removable } });
+  await DoctorSchedule.deleteOne({ _id: schedule._id, clinicId });
+  res.json({ data: { deleted: true, removedSlots: removable.length } });
+}));

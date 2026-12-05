@@ -7,6 +7,7 @@ import morgan from 'morgan';
 import rateLimit from 'express-rate-limit';
 import { ZodError } from 'zod';
 import { env } from './config/env.js';
+import { isMailConfigured } from './modules/auth/mailer.js';
 import mongoose from 'mongoose';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { specialtyRouter } from './modules/specialties/specialty.routes.js';
@@ -38,7 +39,7 @@ app.use(express.json({ limit: '100kb' }));
 app.use('/api/v1/webhooks', rateLimit({ windowMs: 60 * 1000, limit: 60, standardHeaders: true, legacyHeaders: false }), paymentWebhookRouter);
 app.use(morgan(env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 app.use('/api/v1/auth', rateLimit({ windowMs: 15 * 60 * 1000, limit: 100, standardHeaders: true, legacyHeaders: false }), authRouter);
-app.get('/api/v1/health', (_req, res) => res.json({ data: { status: 'ok', timestamp: new Date().toISOString() } }));
+app.get('/api/v1/health', (_req, res) => res.json({ data: { status: 'ok', timestamp: new Date().toISOString(), mailConfigured: isMailConfigured(), paymentsConfigured: Boolean(env.PAYMOB_SECRET_KEY) } }));
 app.get('/api/v1/health/ready', (_req, res) => {
   const ready = mongoose.connection.readyState === 1;
   res.status(ready ? 200 : 503).json({ data: { status: ready ? 'ready' : 'not_ready', database: ready ? 'connected' : 'disconnected', timestamp: new Date().toISOString() } });

@@ -16,6 +16,8 @@ import { TimeSlot } from '../appointments/slot.model.js';
 import { canAdminTransition, canCheckIn, canMarkNoShow, type AppointmentStatus } from '../appointments/appointment-status.js';
 import { notifyAppointmentParties } from '../notifications/notification.service.js';
 import { AuditLog } from '../clinical/clinical.models.js';
+import { IntakeQuestion } from '../intake/intake.model.js';
+import { closePatientAccount } from '../auth/auth.service.js';
 
 export const managementRouter = Router();
 managementRouter.use(authenticate, requireTenant, authorize('admin'));
@@ -262,4 +264,65 @@ managementRouter.patch('/members/:id/status', asyncHandler(async (req, res) => {
   membership.status = input.status; await membership.save();
   await AuditLog.create({ clinicId, actorId: req.auth!.userId, action: 'membership_status_changed', resource: 'clinic_membership', resourceId: String(membership._id), details: { status: input.status, role: membership.role }, ipAddress: req.ip });
   res.json({ data: { id: String(membership._id), status: membership.status } });
+}));
+
+// ---- Deletions. Nothing clinical is ever silently destroyed; each route says what it keeps. ----
+
+/** Closing a patient account: personal details removed, records stay with the clinic. */
+managementRouter.delete('/patients/:id', asyncHandler(async (req, res) => {
+  const clinicId = clinicIdOf(req);
+  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(400, 'Invalid patient identifier');
+  const membership = await ClinicMembership.findOne({ userId: req.params.id, clinicId, role: 'patient' });
+  if (!membership) throw new HttpError(404, 'Patient not found in this clinic');
+  const result = await closePatientAccount(req.params.id, { ipAddress: req.ip, actorId: req.auth!.userId });
+  res.json({ data: { closed: true, cancelledAppointments: result.cancelledAppointments } });
+}));
+
+/** Removing a doctor: login and membership deactivated, history and records stay readable. */
+managementRouter.delete('/doctors/:id', asyncHandler(async (req, res) => {
+  const clinicId = clinicIdOf(req);
+  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(400, 'Invalid doctor identifier');
+  const doctor = await Doctor.findById(req.params.id).select('userId').lean();
+  if (!doctor) throw new HttpError(404, 'Doctor not found');
+  const membership = await ClinicMembership.findOne({ userId: doctor.userId, clinicId, role: 'doctor' });
+  if (!membership) throw new HttpError(404, 'Doctor not found in this clinic');
+  const upcoming = await Appointment.countDocuments({ clinicId, doctorId: doctor._id, status: { $in: ['confirmed', 'checked_in', 'in_progress'] }, startAt: { $gte: new Date() } });
+  if (upcoming > 0) throw new HttpError(409, `This doctor still has ${upcoming} upcoming appointment(s). Cancel or move them before removing the doctor.`);
+  await Doctor.updateOne({ _id: doctor._id }, { $set: { isAcceptingAppointments: false } });
+  await ClinicMembership.updateOne({ _id: membership._id }, { $set: { status: 'suspended' } });
+  await User.updateOne({ _id: doctor.userId }, { $set: { isActive: false }, $inc: { tokenVersion: 1 } });
+  await AuditLog.create({ clinicId, actorId: req.auth!.userId, action: 'doctor_removed', resource: 'doctor', resourceId: String(doctor._id), ipAddress: req.ip });
+  res.json({ data: { removed: true } });
+}));
+
+/** A specialty can only be deleted when nothing points at it any more. */
+managementRouter.delete('/specialties/:id', asyncHandler(async (req, res) => {
+  const clinicId = clinicIdOf(req);
+  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(400, 'Invalid specialty identifier');
+  const [doctorsUsing, questionsUsing] = await Promise.all([
+    Doctor.countDocuments({ clinicId, specialtyIds: req.params.id }),
+    IntakeQuestion.countDocuments({ clinicId, specialtyId: req.params.id }),
+  ]);
+  if (doctorsUsing > 0 || questionsUsing > 0) {
+    throw new HttpError(409, `This specialty is still used by ${doctorsUsing} doctor(s) and ${questionsUsing} pre-visit question(s). Move them to another specialty first.`);
+  }
+  const deleted = await Specialty.findOneAndDelete({ _id: req.params.id, clinicId });
+  if (!deleted) throw new HttpError(404, 'Specialty not found');
+  await AuditLog.create({ clinicId, actorId: req.auth!.userId, action: 'specialty_deleted', resource: 'specialty', resourceId: req.params.id, details: { name: deleted.name }, ipAddress: req.ip });
+  res.json({ data: { deleted: true } });
+}));
+
+/** Only cancelled and no-show appointments can be deleted; a completed visit is part of the record. */
+managementRouter.delete('/appointments/:id', asyncHandler(async (req, res) => {
+  const clinicId = clinicIdOf(req);
+  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(400, 'Invalid appointment identifier');
+  const appointment = await Appointment.findOne({ _id: req.params.id, clinicId });
+  if (!appointment) throw new HttpError(404, 'Appointment not found');
+  if (!['cancelled', 'no_show'].includes(appointment.status)) {
+    throw new HttpError(409, 'Only cancelled or no-show appointments can be deleted. A completed visit stays in the patient record.');
+  }
+  await TimeSlot.updateOne({ _id: appointment.timeSlotId, clinicId, status: 'booked', appointmentId: appointment._id }, { $set: { status: 'available' }, $unset: { appointmentId: 1 } });
+  await Appointment.deleteOne({ _id: appointment._id, clinicId });
+  await AuditLog.create({ clinicId, actorId: req.auth!.userId, action: 'appointment_deleted', resource: 'appointment', resourceId: req.params.id, patientId: appointment.patientId, ipAddress: req.ip });
+  res.json({ data: { deleted: true } });
 }));

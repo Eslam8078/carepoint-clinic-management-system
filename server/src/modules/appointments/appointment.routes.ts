@@ -108,6 +108,59 @@ appointmentRouter.patch('/:id/doctor-status', authenticate, requireTenant, autho
   res.json({ data: updated });
 }));
 
+/** One step back: a misclicked status can be taken back instead of living in the record. */
+appointmentRouter.post('/:id/revert', authenticate, requireTenant, authorize('admin', 'doctor'), asyncHandler(async (req, res) => {
+  const clinicId = clinicIdOf(req);
+  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(400, 'Invalid appointment identifier');
+  const previous: Record<string, AppointmentStatus> = { checked_in: 'confirmed', in_progress: 'checked_in', completed: 'in_progress', no_show: 'confirmed', cancelled: 'confirmed' };
+  const session = await mongoose.startSession();
+  let updated: any;
+  try {
+    await session.withTransaction(async () => {
+      const filter: Record<string, unknown> = { _id: req.params.id, clinicId };
+      if (req.auth!.role === 'doctor') {
+        const doctor = await Doctor.findOne({ userId: req.auth!.userId }).select('_id').lean();
+        if (!doctor) throw new HttpError(404, 'Doctor profile was not found');
+        filter.doctorId = doctor._id;
+      }
+      const appointment = await Appointment.findOne(filter).session(session);
+      if (!appointment) throw new HttpError(404, 'Appointment not found');
+      const target = previous[appointment.status as string];
+      if (!target) throw new HttpError(409, 'This appointment cannot be reverted any further');
+      if (appointment.status === 'cancelled') {
+        if (appointment.startAt.getTime() <= Date.now()) throw new HttpError(409, 'A past cancelled visit cannot be reopened');
+        const reclaimed = await TimeSlot.updateOne(
+          { _id: appointment.timeSlotId, clinicId, status: 'available' },
+          { $set: { status: 'booked', appointmentId: appointment._id } },
+          { session },
+        );
+        if (reclaimed.modifiedCount !== 1) throw new HttpError(409, 'The original time slot has already been taken by someone else');
+      }
+      const setFields: Record<string, unknown> = { status: target };
+      if (appointment.status === 'cancelled') { setFields.cancelledAt = undefined; setFields.cancellationReason = undefined; }
+      updated = await Appointment.findOneAndUpdate(
+        { _id: appointment._id, clinicId, status: appointment.status },
+        { $set: setFields, $unset: { cancelledAt: 1, cancellationReason: 1 } },
+        { new: true, runValidators: true, session },
+      );
+      if (!updated) throw new HttpError(409, 'Appointment status changed. Refresh and try again.');
+      await AuditLog.create([{
+        clinicId,
+        actorId: req.auth!.userId,
+        action: 'appointment_status_reverted',
+        resource: 'appointment',
+        resourceId: String(updated._id),
+        patientId: updated.patientId,
+        details: { from: appointment.status, to: target },
+        ipAddress: req.ip,
+      }], { session });
+    });
+  } finally {
+    await session.endSession();
+  }
+  res.json({ data: updated });
+}));
+
 appointmentRouter.get('/:id/queue', authenticate, requireTenant, authorize('patient'), asyncHandler(async (req, res) => {
   const status = await queueForAppointment(req.tenant!.clinicId, req.tenant!.timezone, req.auth!.userId, req.params.id);
   res.json({ data: status });

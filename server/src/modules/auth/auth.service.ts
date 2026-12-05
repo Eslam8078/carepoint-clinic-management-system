@@ -151,12 +151,11 @@ export async function resetPassword(token: string, newPassword: string) {
  * a doctor is responsible for keeping it. Upcoming visits are cancelled and their slots freed
  * so a deleted patient does not hold a place in a doctor's day.
  */
-export async function deleteOwnAccount(userId: string, password: string, ipAddress?: string) {
-  const user = await User.findById(userId).select('+passwordHash isActive role');
+export async function closePatientAccount(userId: string, opts: { ipAddress?: string; actorId?: unknown } = {}) {
+  const user = await User.findById(userId).select('role isActive');
   if (!user) throw new HttpError(404, 'Account not found');
-  if (user.role !== 'patient') throw new HttpError(403, 'Only patients can close their own account');
+  if (user.role !== 'patient') throw new HttpError(403, 'Only patient accounts can be closed');
   if (!user.isActive) throw new HttpError(409, 'This account is already closed');
-  if (!(await bcrypt.compare(password, user.passwordHash))) throw new HttpError(401, 'That password is not correct');
 
   const now = new Date();
   const memberships = await ClinicMembership.find({ userId: user._id }).select('clinicId').lean();
@@ -190,14 +189,24 @@ export async function deleteOwnAccount(userId: string, password: string, ipAddre
   for (const membership of memberships) {
     await AuditLog.create({
       clinicId: membership.clinicId,
-      actorId: user._id,
+      actorId: opts.actorId ?? user._id,
       action: 'account_deleted',
       resource: 'user',
       resourceId: String(user._id),
       patientId: user._id,
       details: { cancelledAppointments: upcoming.length },
-      ipAddress,
+      ipAddress: opts.ipAddress,
     });
   }
   return { cancelledAppointments: upcoming.length };
+}
+
+/** A patient closing their own account: the password proves it is really them. */
+export async function deleteOwnAccount(userId: string, password: string, ipAddress?: string) {
+  const user = await User.findById(userId).select('+passwordHash isActive role');
+  if (!user) throw new HttpError(404, 'Account not found');
+  if (user.role !== 'patient') throw new HttpError(403, 'Only patients can close their own account');
+  if (!user.isActive) throw new HttpError(409, 'This account is already closed');
+  if (!(await bcrypt.compare(password, user.passwordHash))) throw new HttpError(401, 'That password is not correct');
+  return closePatientAccount(userId, { ipAddress, actorId: userId });
 }

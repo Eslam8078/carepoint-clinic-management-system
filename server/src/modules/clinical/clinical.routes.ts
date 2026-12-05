@@ -395,3 +395,75 @@ clinicalRouter.get('/audit-logs', authorize('admin'), asyncHandler(async (req, r
   const [data, total] = await Promise.all([AuditLog.find({ clinicId: clinicIdOf(req) }).populate('actorId', 'fullName email').populate('patientId', 'fullName').sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(), AuditLog.countDocuments({ clinicId: clinicIdOf(req) })]);
   res.json({ data, meta: { page, limit, total, pages: Math.ceil(total / limit) } });
 }));
+
+// ---- Deletions. Each one refuses while something still depends on the row. ----
+
+/** A medical record can be deleted only when nothing was prescribed, ordered or invoiced from it. */
+clinicalRouter.delete('/records/:id', authorize('admin', 'doctor'), asyncHandler(async (req, res) => {
+  const clinicId = clinicIdOf(req);
+  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(400, 'Invalid record identifier');
+  const record = await MedicalRecord.findOne({ _id: req.params.id, clinicId });
+  if (!record) throw new HttpError(404, 'Medical record not found');
+  if (req.auth!.role === 'doctor') {
+    const doctor = await currentDoctor(req.auth!.userId);
+    if (String(record.doctorId) !== String(doctor._id)) throw new HttpError(403, 'You can only delete records you wrote');
+  }
+  const [prescriptions, labOrders, invoices] = await Promise.all([
+    Prescription.countDocuments({ clinicId, medicalRecordId: record._id }),
+    LabOrder.countDocuments({ clinicId, medicalRecordId: record._id }),
+    Invoice.countDocuments({ clinicId, appointmentId: record.appointmentId }),
+  ]);
+  if (prescriptions > 0 || labOrders > 0 || invoices > 0) {
+    throw new HttpError(409, `This record still has ${prescriptions} prescription(s), ${labOrders} lab order(s) and ${invoices} invoice(s). Delete those first.`);
+  }
+  await MedicalRecord.deleteOne({ _id: record._id, clinicId });
+  await writeAudit(clinicId, req.auth!.userId, 'delete', 'medical_record', String(record._id), String(record.patientId), undefined, req.ip);
+  res.json({ data: { deleted: true } });
+}));
+
+/** A prescription can be removed outright; it is a single document with no dependants. */
+clinicalRouter.delete('/prescriptions/:id', authorize('admin', 'doctor'), asyncHandler(async (req, res) => {
+  const clinicId = clinicIdOf(req);
+  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(400, 'Invalid prescription identifier');
+  const prescription = await Prescription.findOne({ _id: req.params.id, clinicId });
+  if (!prescription) throw new HttpError(404, 'Prescription not found');
+  if (req.auth!.role === 'doctor') {
+    const doctor = await currentDoctor(req.auth!.userId);
+    if (String(prescription.doctorId) !== String(doctor._id)) throw new HttpError(403, 'You can only delete prescriptions you wrote');
+  }
+  await Prescription.deleteOne({ _id: prescription._id, clinicId });
+  await writeAudit(clinicId, req.auth!.userId, 'delete', 'prescription', String(prescription._id), String(prescription.patientId), undefined, req.ip);
+  res.json({ data: { deleted: true } });
+}));
+
+/** A lab order can be deleted only while no sample has been processed. */
+clinicalRouter.delete('/lab-orders/:id', authorize('admin', 'doctor'), asyncHandler(async (req, res) => {
+  const clinicId = clinicIdOf(req);
+  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(400, 'Invalid lab order identifier');
+  const labOrder = await LabOrder.findOne({ _id: req.params.id, clinicId });
+  if (!labOrder) throw new HttpError(404, 'Lab order not found');
+  if (req.auth!.role === 'doctor') {
+    const doctor = await currentDoctor(req.auth!.userId);
+    if (String(labOrder.doctorId) !== String(doctor._id)) throw new HttpError(403, 'You can only delete lab orders you requested');
+  }
+  if (!['requested', 'cancelled'].includes(labOrder.status)) {
+    throw new HttpError(409, 'This lab order is already in progress or completed, so it stays in the record.');
+  }
+  await LabOrder.deleteOne({ _id: labOrder._id, clinicId });
+  await writeAudit(clinicId, req.auth!.userId, 'delete', 'lab_order', String(labOrder._id), String(labOrder.patientId), undefined, req.ip);
+  res.json({ data: { deleted: true } });
+}));
+
+/** An invoice with money recorded against it is never deleted; void it instead. */
+clinicalRouter.delete('/invoices/:id', authorize('admin'), asyncHandler(async (req, res) => {
+  const clinicId = clinicIdOf(req);
+  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(400, 'Invalid invoice identifier');
+  const invoice = await Invoice.findOne({ _id: req.params.id, clinicId });
+  if (!invoice) throw new HttpError(404, 'Invoice not found');
+  if ((invoice.payments ?? []).length > 0 || invoice.paidAmount > 0) {
+    throw new HttpError(409, 'This invoice already has a payment recorded, so it cannot be deleted. Void it instead.');
+  }
+  await Invoice.deleteOne({ _id: invoice._id, clinicId });
+  await writeAudit(clinicId, req.auth!.userId, 'delete', 'invoice', String(invoice._id), String(invoice.patientId), undefined, req.ip);
+  res.json({ data: { deleted: true } });
+}));
