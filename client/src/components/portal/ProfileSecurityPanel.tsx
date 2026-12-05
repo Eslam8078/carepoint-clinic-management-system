@@ -1,6 +1,6 @@
 import { tr } from '../../lib/i18n';
 import { useState, type FormEvent } from 'react';
-import { LockKeyhole, Save, ShieldCheck, UserRound } from 'lucide-react';
+import { LockKeyhole, Save, ShieldCheck, Trash2, UserRound } from 'lucide-react';
 import { api } from '../../api';
 import type { User } from '../../types';
 
@@ -14,6 +14,8 @@ export default function ProfileSecurityPanel({ user, onLogout, onProfileUpdated 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
 
   async function saveProfile(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError(''); setNotice('');
@@ -36,6 +38,15 @@ export default function ProfileSecurityPanel({ user, onLogout, onProfileUpdated 
     finally { setBusy(false); }
   }
 
+  async function deleteAccount(event: FormEvent) {
+    event.preventDefault(); setBusy(true); setError(''); setNotice('');
+    try {
+      await api('/auth/delete-account', { method: 'POST', body: JSON.stringify({ password: deletePassword }) });
+      onLogout(false);
+    } catch (err) { setError(err instanceof Error ? err.message : tr('Unable to delete your account.')); }
+    finally { setBusy(false); }
+  }
+
   return <section className="profile-security-grid">
     <article className="panel settings-card">
       <div className="settings-card-head"><span className="settings-icon"><UserRound size={18}/></span><div><h2>{tr('Profile information')}</h2><p>{tr('Update the contact and language details on your account.')}</p></div></div>
@@ -55,6 +66,14 @@ export default function ProfileSecurityPanel({ user, onLogout, onProfileUpdated 
         <label>{tr('Confirm new password')}<input type="password" autoComplete="new-password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} minLength={12} maxLength={128} required /></label>
         <button className="secondary-btn" disabled={busy}><ShieldCheck size={16}/> {tr('Change password and sign out')}</button>
       </form>
+    </article>
+    <article className="panel settings-card danger-zone">
+      <div className="settings-card-head"><span className="settings-icon"><Trash2 size={18}/></span><div><h2>{tr('Delete my account')}</h2><p>{tr('Closing your account removes your personal details and cancels your upcoming appointments. Your medical records and invoices stay with the clinic.')}</p></div></div>
+      {confirmingDelete ? <form className="profile-form" onSubmit={deleteAccount}>
+        <label>{tr('Enter your password to confirm')}<input type="password" autoComplete="current-password" value={deletePassword} onChange={e=>setDeletePassword(e.target.value)} maxLength={128} required /></label>
+        <p className="muted">{tr('This cannot be undone and you will be signed out.')}</p>
+        <div className="danger-actions"><button className="danger-btn" disabled={busy}><Trash2 size={16}/> {tr('Yes, delete my account')}</button><button type="button" className="secondary-btn" onClick={()=>{setConfirmingDelete(false);setDeletePassword('');}}>{tr('Cancel')}</button></div>
+      </form> : <button className="danger-btn" type="button" onClick={()=>{setConfirmingDelete(true);setError('');setNotice('');}}><Trash2 size={16}/> {tr('Delete my account')}</button>}
     </article>
     {error && <div className="notice error-box" role="alert">{error}</div>}
     {notice && <div className="notice success-notice" role="status">{notice}</div>}

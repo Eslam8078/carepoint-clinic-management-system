@@ -615,4 +615,10 @@ export const AR: Record<string, string> = {
   "Every visit assigned to you, with check-in and progress actions.": "كل زيارة مسندة إليك، مع تسجيل الحضور وتحديث حالة الكشف.",
   "Records, prescriptions, lab orders and invoices for your patients.": "السجلات والروشتات وطلبات التحاليل والفواتير الخاصة بمرضاك.",
   "Your professional details, password and language.": "بياناتك المهنية وكلمة المرور واللغة.",
+  "Delete my account": "احذف حسابي",
+  "Closing your account removes your personal details and cancels your upcoming appointments. Your medical records and invoices stay with the clinic.": "إغلاق حسابك بيشيل بياناتك الشخصية ويلغي مواعيدك الجاية. سجلاتك الطبية وفواتيرك بتفضل عند العيادة.",
+  "Enter your password to confirm": "اكتب كلمة المرور للتأكيد",
+  "This cannot be undone and you will be signed out.": "الخطوة دي مالهاش رجوع وهيتم تسجيل خروجك.",
+  "Yes, delete my account": "أيوه، احذف حسابي",
+  "Unable to delete your account.": "مش قادرين نحذف حسابك دلوقتي.",
 };

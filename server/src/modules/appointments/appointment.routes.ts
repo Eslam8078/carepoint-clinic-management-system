@@ -10,7 +10,7 @@ import { TimeSlot } from './slot.model.js';
 import { Doctor } from '../doctors/doctor.model.js';
 import { User } from '../users/user.model.js';
 import { HttpError } from '../../utils/httpError.js';
-import { canDoctorTransition, canMarkNoShow, type AppointmentStatus } from './appointment-status.js';
+import { canCheckIn, canDoctorTransition, canMarkNoShow, type AppointmentStatus } from './appointment-status.js';
 import { queueForAppointment } from './queue.service.js';
 import { notifyAppointmentParties } from '../notifications/notification.service.js';
 import mongoose from 'mongoose';
@@ -76,6 +76,9 @@ appointmentRouter.patch('/:id/doctor-status', authenticate, requireTenant, autho
       if (!appointment) throw new HttpError(404, 'Appointment not found');
       if (!canDoctorTransition(appointment.status as AppointmentStatus, status as AppointmentStatus)) {
         throw new HttpError(409, `Cannot change appointment from ${appointment.status} to ${status}`);
+      }
+      if (status === 'checked_in' && !canCheckIn(appointment.startAt, req.tenant!.timezone)) {
+        throw new HttpError(409, 'A patient can only be checked in on the day of the appointment');
       }
       if (status === 'no_show' && !canMarkNoShow(appointment.endAt)) {
         throw new HttpError(409, 'A no-show can only be recorded after the scheduled appointment end time');

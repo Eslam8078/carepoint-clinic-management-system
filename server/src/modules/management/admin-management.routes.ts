@@ -13,7 +13,7 @@ import { Doctor } from '../doctors/doctor.model.js';
 import { Specialty } from '../specialties/specialty.model.js';
 import { Appointment } from '../appointments/appointment.model.js';
 import { TimeSlot } from '../appointments/slot.model.js';
-import { canAdminTransition, canMarkNoShow, type AppointmentStatus } from '../appointments/appointment-status.js';
+import { canAdminTransition, canCheckIn, canMarkNoShow, type AppointmentStatus } from '../appointments/appointment-status.js';
 import { notifyAppointmentParties } from '../notifications/notification.service.js';
 import { AuditLog } from '../clinical/clinical.models.js';
 
@@ -149,6 +149,9 @@ managementRouter.patch('/appointments/:id/status', asyncHandler(async (req, res)
       const appointment = await Appointment.findOne({ _id: req.params.id, clinicId }).session(session);
       if (!appointment) throw new HttpError(404, 'Appointment not found');
       if (!canAdminTransition(appointment.status as AppointmentStatus, input.status as AppointmentStatus)) throw new HttpError(409, `Cannot change appointment from ${appointment.status} to ${input.status}`);
+      if (input.status === 'checked_in' && !canCheckIn(appointment.startAt, req.tenant!.timezone)) {
+        throw new HttpError(409, 'A patient can only be checked in on the day of the appointment');
+      }
       if (input.status === 'no_show' && !canMarkNoShow(appointment.endAt)) {
         throw new HttpError(409, 'A no-show can only be recorded after the scheduled appointment end time');
       }

@@ -26,6 +26,21 @@ export function refreshSession(): Promise<SessionResult | null> {
     .catch(() => null);
 }
 
+
+/** The API sends field-level validation details; show the first concrete reason instead of a bare "Validation failed". */
+function firstErrorMessage(body: any): string | null {
+  const error = body?.error;
+  if (!error) return null;
+  const fieldErrors = error.details?.fieldErrors ?? {};
+  for (const key of Object.keys(fieldErrors)) {
+    const message = Array.isArray(fieldErrors[key]) ? fieldErrors[key][0] : null;
+    if (typeof message === 'string' && message.trim()) return message;
+  }
+  const formErrors = error.details?.formErrors ?? [];
+  if (Array.isArray(formErrors) && typeof formErrors[0] === 'string' && formErrors[0].trim()) return formErrors[0];
+  return typeof error.message === 'string' ? error.message : null;
+}
+
 async function silentRefresh(): Promise<boolean> {
   refreshing ??= refreshSession().then((r) => !!r).finally(() => { refreshing = null; });
   return refreshing;
@@ -48,6 +63,6 @@ export async function api<T>(path: string, options: RequestInit = {}, retried = 
     if (await silentRefresh()) return api<T>(path, options, true);
   }
   const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(body?.error?.message ?? 'Request failed');
+  if (!response.ok) throw new Error(firstErrorMessage(body) ?? 'Request failed');
   return body.data as T;
 }
