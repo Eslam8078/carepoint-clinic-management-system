@@ -238,3 +238,33 @@ html[dir='rtl'] .brand>span,html[dir='rtl'] .auth-brand>span,html[dir='rtl'] .lo
   .table-overflow tbody td.empty-state{display:block;text-align:center;padding:18px 0}
   .table-overflow tbody td.empty-state::before{content:''}
 }
+
+/* Type scale: nothing in the interface drops below 11px, records read at a glance */
+th{font-size:11px;letter-spacing:.2px}
+td{font-size:12.5px;color:#546073}
+.patient-cell strong{font-size:12.5px}
+.patient-cell small,.date-sub,.id-cell{font-size:11px}
+.status{font-size:11px;padding:5px 9px}
+.table-footer{font-size:11.5px}
+.panel-heading h2{font-size:14.5px}
+.panel-heading p{font-size:12px;line-height:1.5}
+.page-heading p{font-size:13px}
+.eyebrow{font-size:11px}
+.notice{font-size:12.5px;line-height:1.5}
+.text-link{font-size:12px}
+.stat-top{font-size:12px}
+.stat-bottom{font-size:11px}
+.stat-value{font-size:30px}
+.filter-field{font-size:11px}
+.filter-field select,.filter-field input{font-size:12px;height:34px}
+.filter-btn{font-size:11.5px;height:34px}
+.table-search input{font-size:12px}
+.breadcrumbs{font-size:12.5px}
+.option-chip{font-size:11.5px}
+.field-hint{font-size:11.5px;line-height:1.55;color:#8d98a7}
+.muted{font-size:12.5px}
+.empty-state{font-size:12.5px}
+.intake-question legend{font-size:14px}
+.intake-question small{font-size:12px}
+.intake-option{font-size:13px}
+.status-breakdown-row{font-size:12.5px}
