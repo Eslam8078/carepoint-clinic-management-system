@@ -105,7 +105,7 @@ export default function IntakeQuestionsPage() {
           {group.rows.map(item => {
             const itemType = typeOf(item);
             return <tr key={item._id}>
-              <td><strong>{item.text}</strong><br/><small>{item.required ? tr('Required') : tr('Optional')}</small></td>
+              <td><strong dir="auto">{item.text}</strong><br/><small>{item.required ? tr('Required') : tr('Optional')}</small></td>
               <td>{typeLabel(itemType)}</td>
               <td>{itemType === 'text'
                 ? <small className="field-hint">{tr('The patient writes the answer.')}</small>

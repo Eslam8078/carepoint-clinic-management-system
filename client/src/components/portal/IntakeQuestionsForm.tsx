@@ -32,7 +32,7 @@ export default function IntakeQuestionsForm({ doctorName, questions, busy, onSub
       {questions.map((q, index) => {
         const kind = kindOf(q);
         return <fieldset key={q._id} className="intake-question">
-          <legend><span className="intake-index">{index + 1}</span>{q.text}{q.required && <span className="required-mark"> *</span>}</legend>
+          <legend><span className="intake-index">{index + 1}</span><span dir="auto">{q.text}</span>{q.required && <span className="required-mark"> *</span>}</legend>
           <small>{kind === 'text' ? tr('Write your answer') : kind === 'multi' ? tr('Choose all that apply') : tr('Choose one')}</small>
           {kind === 'text'
             ? <textarea className="intake-text" rows={3} maxLength={500} value={picked[q._id]?.[0] ?? ''} onChange={e => setPicked(prev => ({ ...prev, [q._id]: [e.target.value] }))} placeholder={tr('Type your answer…')}/>
