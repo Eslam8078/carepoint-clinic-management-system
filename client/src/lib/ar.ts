@@ -567,4 +567,6 @@ export const AR: Record<string, string> = {
   "If an account exists for this email, a reset link is on its way.": "إذا كان هناك حساب بهذا البريد، فرابط الاستعادة في الطريق.",
   "Sending…": "جارٍ الإرسال…",
   "Send reset link": "إرسال رابط الاستعادة",
+  "Clinic list unavailable": "قائمة العيادات غير متاحة",
+  "Retry": "إعادة المحاولة",
 };

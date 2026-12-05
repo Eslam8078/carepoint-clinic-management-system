@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ChevronRight, ShieldCheck } from 'lucide-react';
 import { api, setAccessToken, type Membership } from '../../api';
 import { t, tr, type Lang } from '../../lib/i18n';
@@ -22,18 +22,29 @@ export default function LoginForm({ onLogin, lang = 'en', onToggleLang, onForgot
   const [registerMode, setRegisterMode] = useState(false);
   const [clinics, setClinics] = useState<PublicClinic[]>([]);
   const [clinicId, setClinicId] = useState('');
+  const [clinicsLoading, setClinicsLoading] = useState(true);
+  const [clinicsFailed, setClinicsFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  /** A new patient account has to land inside a clinic, so the clinic list loads with the form. */
-  useEffect(() => {
-    if (!registerMode || clinics.length) return;
-    let cancelled = false;
-    api<PublicClinic[]>('/clinics/public')
-      .then((list) => { if (cancelled) return; setClinics(list); setClinicId((current) => current || (list.length === 1 ? list[0]._id : '')); })
-      .catch(() => { if (!cancelled) setError(tr('We could not load the clinic list. Please refresh and try again.')); });
-    return () => { cancelled = true; };
-  }, [registerMode, clinics.length]);
+  /** A new patient account has to land inside a clinic, so the list is loaded up front and retried once. */
+  const loadClinics = useCallback(async () => {
+    setClinicsLoading(true); setClinicsFailed(false);
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        const list = await api<PublicClinic[]>('/clinics/public');
+        setClinics(list);
+        setClinicId((current) => current || (list.length === 1 ? list[0]._id : ''));
+        setClinicsLoading(false);
+        return;
+      } catch {
+        if (attempt === 0) await new Promise((resolve) => { setTimeout(resolve, 1200); });
+      }
+    }
+    setClinicsFailed(true); setClinicsLoading(false);
+  }, []);
+
+  useEffect(() => { void loadClinics(); }, [loadClinics]);
 
   async function submit(e: FormEvent) {
     e.preventDefault(); setBusy(true); setError('');
@@ -62,11 +73,14 @@ export default function LoginForm({ onLogin, lang = 'en', onToggleLang, onForgot
         {registerMode && <label>{tr('Phone number (optional)')}<input type="tel" autoComplete="tel" value={phone} onChange={e => setPhone(e.target.value)} maxLength={30} /></label>}
         <label>{t(lang, 'password')}<input type="password" autoComplete={registerMode ? 'new-password' : 'current-password'} value={password} onChange={e => setPassword(e.target.value)} minLength={registerMode ? 12 : 1} maxLength={128} required /></label>
         {registerMode && <small className="muted">{tr('Use at least 12 characters for your password.')}</small>}
-        {registerMode && clinics.length > 0 && <label>{tr('Clinic')}
-          <select value={clinicId} onChange={e => setClinicId(e.target.value)} required>
+        {registerMode && (clinicsLoading || clinicsFailed || clinics.length > 0) && <label>{tr('Clinic')}
+          <select value={clinicId} onChange={e => setClinicId(e.target.value)} disabled={clinicsLoading || clinicsFailed} required>
+            {clinicsLoading && <option value="">{tr('Loading clinics…')}</option>}
+            {clinicsFailed && <option value="">{tr('Clinic list unavailable')}</option>}
             {clinics.length > 1 && <option value="">{tr('Select a clinic')}</option>}
             {clinics.map((clinic) => <option key={clinic._id} value={clinic._id}>{clinic.name}</option>)}
           </select>
+          {clinicsFailed && <small className="muted">{tr('We could not load the clinic list.')} <button type="button" className="text-link" onClick={() => void loadClinics()}>{tr('Retry')}</button></small>}
         </label>}
         {error && <div className="error-box" role="alert">{error}</div>}
         <button className="primary-btn full-btn" disabled={busy}>{busy ? t(lang, 'wait') : registerMode ? t(lang, 'createBtn') : t(lang, 'signIn')} <ChevronRight size={17} /></button>
