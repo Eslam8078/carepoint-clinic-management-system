@@ -43,7 +43,7 @@ export type PortalAppointment = {
 export type PublicDoctor = {
   _id: string;
   userId?: { fullName?: string };
-  specialtyIds?: { name?: string }[];
+  specialtyIds?: { name?: string; nameAr?: string }[];
   consultationFee?: number;
   bio?: string;
   rating?: { averageRating: number; reviewCount: number };
@@ -51,7 +51,7 @@ export type PublicDoctor = {
 
 export type AvailableSlot = { _id: string; startAt: string; endAt: string };
 
-export type SpecialtyRow = { _id: string; name: string; isActive?: boolean; description?: string };
+export type SpecialtyRow = { _id: string; name: string; nameAr?: string; isActive?: boolean; description?: string; descriptionAr?: string };
 
 export type ScheduleRow = {
   _id: string;

@@ -1,4 +1,4 @@
-import { tr } from '../../lib/i18n';
+import { tr, trValue } from '../../lib/i18n';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Activity, Check, MessageSquareText } from 'lucide-react';
 import { api } from '../../api';
@@ -6,7 +6,7 @@ import type { SpecialtyRow } from '../../types';
 import LoadError from '../../components/LoadError';
 
 type QuestionType = 'single' | 'multi' | 'text';
-type Row = { _id: string; text: string; type?: QuestionType; options: string[]; redFlagOptions?: string[]; allowMultiple: boolean; required: boolean; isActive: boolean; specialtyId?: { _id: string; name: string } };
+type Row = { _id: string; text: string; type?: QuestionType; options: string[]; redFlagOptions?: string[]; allowMultiple: boolean; required: boolean; isActive: boolean; specialtyId?: { _id: string; name: string; nameAr?: string } };
 
 const typeOf = (row: Row): QuestionType => row.type ?? (row.allowMultiple ? 'multi' : 'single');
 const typeLabel = (type: QuestionType) => type === 'text' ? tr('Written answer') : type === 'multi' ? tr('Several answers') : tr('Single answer');
@@ -37,7 +37,7 @@ export default function IntakeQuestionsPage() {
     const map = new Map<string, { name: string; rows: Row[] }>();
     for (const row of visible) {
       const key = row.specialtyId?._id ?? 'none';
-      const entry = map.get(key) ?? { name: row.specialtyId?.name ?? tr('No specialty'), rows: [] };
+      const entry = map.get(key) ?? { name: trValue(row.specialtyId?.name, row.specialtyId?.nameAr) || tr('No specialty'), rows: [] };
       entry.rows.push(row);
       map.set(key, entry);
     }
@@ -83,7 +83,7 @@ export default function IntakeQuestionsPage() {
 
     <section className="panel form-panel"><div className="panel-heading"><div><h2>{tr('Add a question')}</h2><p>{tr('Pick how the patient answers, then write the question.')}</p></div></div>
       <form className="admin-form" onSubmit={create}>
-        <label>{tr('Specialty')}<select value={specialtyId} onChange={e => setSpecialtyId(e.target.value)} required>{specialties.map(s => <option key={s._id} value={s._id}>{s.name}</option>)}</select></label>
+        <label>{tr('Specialty')}<select value={specialtyId} onChange={e => setSpecialtyId(e.target.value)} required>{specialties.map(s => <option key={s._id} value={s._id}>{trValue(s.name, s.nameAr)}</option>)}</select></label>
         <label>{tr('Question type')}<select value={type} onChange={e => { const next = e.target.value as QuestionType; setType(next); if (next === 'text') { setOptionsText(''); setRedFlagOptions([]); } }}><option value="single">{tr('Single answer')}</option><option value="multi">{tr('Several answers')}</option><option value="text">{tr('Written answer')}</option></select></label>
         <label className="form-wide">{tr('Question')}<input value={text} onChange={e => setText(e.target.value)} minLength={3} maxLength={300} required/></label>
         {type !== 'text' && <label className="form-wide">{tr('Answer options')}<textarea rows={4} value={optionsText} onChange={e => setOptionsText(e.target.value)} required placeholder={tr('One option per line, 2 to 10 options')}/></label>}

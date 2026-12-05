@@ -22,6 +22,8 @@ let current: Lang = (() => { try { return localStorage.getItem('carepoint_lang')
 const listeners = new Set<() => void>();
 /** Translate an English UI string. Falls back to the English text when no Arabic entry exists. */
 export function tr(en: string): string { return current === 'ar' ? (AR[en] ?? en) : en; }
+/** Pick the Arabic value of a bilingual record field when the UI is Arabic and the value exists. */
+export function trValue(en?: string | null, ar?: string | null): string { return current === 'ar' && ar ? ar : (en ?? ''); }
 export function getLang(): Lang { return current; }
 export function subscribeLang(fn: () => void) { listeners.add(fn); return () => { listeners.delete(fn); }; }
 export function readLang(): Lang { try { return localStorage.getItem('carepoint_lang') === 'ar' ? 'ar' : 'en'; } catch { return 'en'; } }

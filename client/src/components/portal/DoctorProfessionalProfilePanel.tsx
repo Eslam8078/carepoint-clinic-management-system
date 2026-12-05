@@ -1,9 +1,9 @@
-import { tr } from '../../lib/i18n';
+import { tr, trValue } from '../../lib/i18n';
 import { useEffect, useState, type FormEvent } from 'react';
 import { BriefcaseBusiness, Save } from 'lucide-react';
 import { api } from '../../api';
 
-type DoctorProfile = { bio?: string; consultationDurationMinutes: number; specialtyIds?: Array<{ name?: string }> };
+type DoctorProfile = { bio?: string; consultationDurationMinutes: number; specialtyIds?: Array<{ name?: string; nameAr?: string }> };
 type DoctorStatistics = { totalAppointments: number; upcomingAppointments: number; completedVisits: number; uniquePatients: number; averageRating: number; reviewCount: number };
 
 export default function DoctorProfessionalProfilePanel() {
@@ -45,7 +45,7 @@ export default function DoctorProfessionalProfilePanel() {
       <article className="stat-card"><div className="stat-top">{tr('Approved rating')}</div><div className="stat-value">{statistics.reviewCount ? statistics.averageRating.toFixed(1) : '—'}</div><div className="stat-bottom">{statistics.reviewCount} {tr('approved reviews')}</div></article>
     </div>}
     <div className="settings-card-head"><span className="settings-icon"><BriefcaseBusiness size={18}/></span><div><h2>{tr('Professional profile')}</h2><p>{tr('Keep your public doctor profile and appointment duration accurate.')}</p></div></div>
-    {profile && <p className="muted">{tr('Specialties:')} {profile.specialtyIds?.map(item => item.name).filter(Boolean).join(', ') || 'Managed by the clinic administrator'}</p>}
+    {profile && <p className="muted">{tr('Specialties:')} {profile.specialtyIds?.map(item => trValue(item.name, item.nameAr)).filter(Boolean).join(', ') || tr('Managed by the clinic administrator')}</p>}
     <form className="profile-form" onSubmit={save}>
       <label>{tr('Professional biography')}<textarea value={bio} onChange={e=>setBio(e.target.value)} maxLength={2000} rows={4}/></label>
       <label>{tr('Appointment duration (minutes)')}<input type="number" min={10} max={180} step={5} value={duration} onChange={e=>setDuration(Number(e.target.value))} required/></label>
