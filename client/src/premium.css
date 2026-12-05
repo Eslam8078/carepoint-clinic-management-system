@@ -167,3 +167,6 @@ html[dir='rtl'] .join-row .primary-btn{margin-left:0;margin-right:auto}
   .auth-points,.auth-aside-foot{display:none}
   .auth-panel{padding:26px 18px 40px}
 }
+.auth-body{display:grid;gap:28px}
+.auth-lang{justify-content:center;width:100%;margin-top:10px}
+.login-card .auth-toggle{justify-content:center}
