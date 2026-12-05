@@ -96,7 +96,7 @@ export default function IntakeQuestionsPage() {
 
     <section className="panel table-panel">
       <div className="panel-heading"><div><h2>{tr('Question bank')}</h2><p>{items.length} {tr('questions')} · {grouped.length} {tr('specialties')}</p></div>
-        <label className="filter-field"><span>{tr('Specialty')}</span><select value={filter} onChange={e => setFilter(e.target.value)}><option value="">{tr('All specialties')}</option>{specialties.map(s => <option key={s._id} value={s._id}>{s.name}</option>)}</select></label>
+        <label className="filter-field"><span>{tr('Specialty')}</span><select value={filter} onChange={e => setFilter(e.target.value)}><option value="">{tr('All specialties')}</option>{specialties.map(s => <option key={s._id} value={s._id}>{trValue(s.name, s.nameAr)}</option>)}</select></label>
       </div>
       {!visible.length && <div className="empty-state">{loadError ? tr('Questions could not be loaded. Use Try again above.') : tr('No questions for this specialty yet.')}</div>}
       {grouped.map(group => <div key={group.name} className="question-group">

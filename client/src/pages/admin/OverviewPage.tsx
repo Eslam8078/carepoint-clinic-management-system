@@ -1,4 +1,4 @@
-import { tr } from '../../lib/i18n';
+import { getLang, tr } from '../../lib/i18n';
 import { useEffect, useState } from 'react';
 import { Activity, CalendarCheck, CalendarDays, Check, ChevronRight, Clock3, HeartPulse, Plus, Stethoscope, Users } from 'lucide-react';
 import { api } from '../../api';
@@ -23,7 +23,7 @@ export default function OverviewPage({ user }: { user: User }) {
     { label: tr('Total appointments'), value: dashboard?.totalAppointments.toLocaleString() ?? '—', change: tr('Live data'), icon: CalendarCheck, tone: 'tone-orange' },
     { label: tr('Upcoming visits'), value: dashboard?.upcomingAppointments.toLocaleString() ?? '—', change: tr('Live data'), icon: Clock3, tone: 'tone-green' },
   ];
-  const today = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).format(new Date());
+  const today = new Intl.DateTimeFormat(getLang() === 'ar' ? 'ar-EG' : undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).format(new Date());
   const statuses = dashboard?.statusCounts ?? [];
   const maxStatusCount = Math.max(1, ...statuses.map(item => item.count));
   return <div className="page">
