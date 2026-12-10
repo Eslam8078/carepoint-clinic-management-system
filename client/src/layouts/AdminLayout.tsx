@@ -11,6 +11,7 @@ import SchedulesPage from '../pages/admin/SchedulesPage';
 import SpecialtiesPage from '../pages/admin/SpecialtiesPage';
 import ReportsPage from '../pages/admin/ReportsPage';
 import SettingsPage from '../pages/SettingsPage';
+import StaffAdminsPage from '../pages/admin/StaffAdminsPage';
 import ProfileSecurityPanel from '../components/portal/ProfileSecurityPanel';
 import ClinicalPage from '../pages/admin/ClinicalPage';
 import AuditPage from '../pages/admin/AuditPage';
@@ -29,6 +30,7 @@ export default function AdminLayout({ user, clinicName, onLogout, onUserUpdate }
     <Route path="/reports" element={<ReportsPage/>}/>
     <Route path="/clinical" element={<ClinicalPage/>}/>
     <Route path="/audit" element={<AuditPage/>}/>
+    <Route path="/admins" element={<StaffAdminsPage/>}/>
     <Route path="/settings" element={<><ProfileSecurityPanel user={user} onLogout={onLogout} onProfileUpdated={onUserUpdate}/><SettingsPage/></>}/>
   </Routes></main></div>;
 }

@@ -1,6 +1,6 @@
 import { tr } from '../lib/i18n';
 import { NavLink } from 'react-router-dom';
-import { BarChart3, CalendarClock, ChevronDown, ChevronRight, CircleHelp, ClipboardList, HeartPulse, LayoutDashboard, LogOut, MessageSquareText, Settings2, ShieldCheck, Stethoscope, Users, CalendarDays } from 'lucide-react';
+import { BarChart3, CalendarClock, ChevronDown, ChevronRight, CircleHelp, ClipboardList, HeartPulse, LayoutDashboard, LogOut, MessageSquareText, Settings2, ShieldCheck, Stethoscope, UserCog, Users, CalendarDays } from 'lucide-react';
 import { initials } from '../lib/identity';
 import type { User } from '../types';
 
@@ -13,6 +13,7 @@ const navGroups = [
   ] },
   { label: 'TEAM & SETUP', items: [
     { to: '/doctors', label: 'Doctors & staff', icon: Stethoscope },
+    { to: '/admins', label: 'Administrators', icon: UserCog },
     { to: '/schedules', label: 'Doctor schedules', icon: CalendarClock },
     { to: '/specialties', label: 'Specialties', icon: HeartPulse },
     { to: '/intake-questions', label: 'Pre-visit questions', icon: MessageSquareText },

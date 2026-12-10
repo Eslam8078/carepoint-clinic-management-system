@@ -8,6 +8,12 @@ import { getLang } from './i18n';
 type Rule = { re: RegExp; ar: string | ((m: RegExpMatchArray) => string) };
 
 const RULES: Rule[] = [
+  { re: /^An account with this email already exists$/, ar: 'يوجد حساب مسجل بهذا البريد بالفعل.' },
+  { re: /^A clinic must keep at least one active administrator$/, ar: 'لازم يفضل مسؤول واحد نشط على الأقل في العيادة.' },
+  { re: /^You cannot suspend your own administrator membership$/, ar: 'مش تقدر توقف حسابك أنت.' },
+  { re: /^New password must be at least 12 characters$/, ar: 'كلمة المرور الجديدة لازم تكون 12 حرف على الأقل.' },
+  { re: /^Current password is incorrect$/, ar: 'كلمة المرور الحالية غير صحيحة.' },
+  { re: /^New password must be different from the current password$/, ar: 'كلمة المرور الجديدة لازم تختلف عن الحالية.' },
   // Guards that refuse a delete or a status change
   { re: /^This doctor still has (\d+) upcoming appointment\(s\)\. Cancel or move them before removing the doctor\.$/,
     ar: (m) => `هذا الطبيب لديه ${m[1]} موعد قادم. ألغِ المواعيد أو انقلها قبل حذف الطبيب.` },
