@@ -40,8 +40,9 @@ describe('Scenario A: full clinic journey through the HTTP API', () => {
       const s = await request(app).post(`/api/v1/schedules/doctors/${ctx.doctorId}`).set(ctx.doctor).send({ dayOfWeek: d, startTime: '09:00', endTime: '12:00', slotDurationMinutes: 30 });
       expect(s.status).toBe(201);
     }
-    const from = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
-    const to = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
+    // Two days out, so the booking is never "today" in clinic time and the check-in rule below is testable at any hour.
+    const from = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
+    const to = new Date(Date.now() + 4 * 86400000).toISOString().slice(0, 10);
     expect((await request(app).post(`/api/v1/schedules/doctors/${ctx.doctorId}/generate-slots`).set(ctx.doctor).send({ from, to })).status).toBe(403); // only admins generate slots
     expect((await request(app).post(`/api/v1/schedules/doctors/${ctx.doctorId}/generate-slots`).set(ctx.admin).send({ from, to })).status).toBe(200);
 
