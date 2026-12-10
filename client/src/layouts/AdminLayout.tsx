@@ -15,6 +15,7 @@ import StaffAdminsPage from '../pages/admin/StaffAdminsPage';
 import ProfileSecurityPanel from '../components/portal/ProfileSecurityPanel';
 import ClinicalPage from '../pages/admin/ClinicalPage';
 import AuditPage from '../pages/admin/AuditPage';
+import ClinicProfilePage from '../pages/admin/ClinicProfilePage';
 import type { User } from '../types';
 
 export default function AdminLayout({ user, clinicName, onLogout, onUserUpdate }: { user: User; clinicName: string; onLogout: () => void; onUserUpdate: (user: User) => void }) {
@@ -31,6 +32,7 @@ export default function AdminLayout({ user, clinicName, onLogout, onUserUpdate }
     <Route path="/clinical" element={<ClinicalPage/>}/>
     <Route path="/audit" element={<AuditPage/>}/>
     <Route path="/admins" element={<StaffAdminsPage/>}/>
+    <Route path="/clinic-profile" element={<ClinicProfilePage/>}/>
     <Route path="/settings" element={<><ProfileSecurityPanel user={user} onLogout={onLogout} onProfileUpdated={onUserUpdate}/><SettingsPage/></>}/>
   </Routes></main></div>;
 }

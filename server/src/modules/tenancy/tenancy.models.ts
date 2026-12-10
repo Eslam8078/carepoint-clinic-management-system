@@ -7,10 +7,14 @@ const clinicSchema = new Schema({
   timezone: { type: String, required: true, default: 'Africa/Cairo', validate: { validator: isValidTimeZone, message: 'timezone must be a valid IANA identifier' } },
   status: { type: String, enum: ['active', 'suspended'], default: 'active', required: true, index: true },
   phone: { type: String, trim: true, maxlength: 30 },
+  email: { type: String, trim: true, lowercase: true, maxlength: 200 },
   address: { type: String, trim: true, maxlength: 300 },
   settings: {
     cancellationWindowHours: { type: Number, min: 0, max: 720, default: 0 },
     currency: { type: String, enum: ['EGP'], default: 'EGP' },
+    /** Public "About the clinic" copy, written by the clinic admin in both languages. */
+    aboutText: { type: String, trim: true, maxlength: 4000 },
+    aboutTextAr: { type: String, trim: true, maxlength: 4000 },
   },
 }, { timestamps: true, versionKey: false });
 

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ChevronRight, ShieldCheck } from 'lucide-react';
 import { api, setAccessToken, type Membership } from '../../api';
 import { t, tr, type Lang } from '../../lib/i18n';
+import { aboutHref } from '../../lib/clinic';
 import type { User } from '../../types';
 import AuthFrame from './AuthFrame';
 
@@ -105,6 +106,7 @@ export default function LoginForm({ onLogin, lang = 'en', onToggleLang, onForgot
       {!registerMode && onForgot && <button type="button" className="text-link auth-toggle" onClick={onForgot}>{t(lang, 'forgot')}</button>}
       <button type="button" className="text-link auth-toggle" onClick={() => { setRegisterMode(v => !v); setError(''); setFieldErrors({}); }}>{registerMode ? t(lang, 'haveAccount') : t(lang, 'newPatient')}</button>
       {onToggleLang && <button type="button" className="text-link auth-lang" onClick={onToggleLang}>{t(lang, 'language')}</button>}
+      <a className="text-link auth-toggle" href={aboutHref()}>{tr('About the clinic')}</a>
     </div>
   </AuthFrame>;
 }

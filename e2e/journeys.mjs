@@ -184,7 +184,7 @@ async function adminJourney(browser) {
   // invoice for the completed visit, then a manual payment
   await page.click('a[href="/clinical"]');
   await sleep(1500);
-  await page.locator('.filter-chip', { hasText: /Invoice/i }).first().click();
+  await page.locator('.clinical-tab', { hasText: /Invoice/i }).first().click();
   await sleep(800);
   const createForm = page.locator('form.admin-form').filter({ hasText: 'Create invoice' }).first();
   const options = createForm.locator('select option');
@@ -223,10 +223,65 @@ async function adminJourney(browser) {
   await ctx.close();
 }
 
+async function aboutJourney(browser) {
+  const session = await apiLogin(CREDS.admin);
+  const profile = await apiCall(session, '/admin/manage/clinic');
+  const slug = profile.body.data.slug;
+  const before = await apiCall({ token: '', clinicId: '' }, `/clinics/${slug}/about`);
+  if (before.body?.data?.isSample !== true) throw new Error('a clinic with no About text should be marked as sample copy');
+
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 950 } });
+  const page = await ctx.newPage(); lastPage = page;
+  page.setDefaultTimeout(15000);
+  await login(page, CREDS.admin);
+  await page.click('a[href="/clinic-profile"]');
+  await sleep(1500);
+  const form = page.locator('form.admin-form').first();
+  await form.locator('input').nth(1).fill('+20 100 555 0000');
+  await form.locator('input[type=email]').fill('hello@clinic-pr.test');
+  await form.locator('input').nth(3).fill('12 Nile St, Maadi, Cairo');
+  await form.locator('textarea').first().fill('Carepoint Clinic opened in 2015 and looks after families in Maadi. Our doctors see adults and children, and a first visit takes about thirty minutes.');
+  await form.locator('textarea').nth(1).fill('عيادة كيربوينت بدأت في 2015 وبتخدم أهالي المعادي. الدكاترة بيستقبلوا الكبار والأطفال، والزيارة الأولى بتاخد حوالي تلاتين دقيقة.');
+  await form.locator('button[type=submit]').click();
+  await page.getByText('Clinic profile saved. The About page shows this text.').first().waitFor({ timeout: 15000 });
+
+  const branchForm = page.locator('form.admin-form-inline').first();
+  await branchForm.locator('input').nth(0).fill('Maadi branch');
+  await branchForm.locator('input').nth(1).fill('1 Road 9, Maadi');
+  await branchForm.locator('input').nth(2).fill('+20 2 2222 3333');
+  await branchForm.locator('.primary-btn').click();
+  await page.getByText('Branch added.').first().waitFor({ timeout: 15000 });
+  await shot(page, 'admin-clinic-profile');
+
+  // the public page, opened in a fresh context with no session at all
+  const publicCtx = await browser.newContext({ viewport: { width: 1440, height: 950 } });
+  const pub = await publicCtx.newPage();
+  await pub.goto(`${APP}/about?clinic=${slug}`, { waitUntil: 'domcontentloaded' });
+  await pub.waitForSelector('.about-hero h1', { timeout: 20000 });
+  const text = await pub.locator('body').innerText();
+  if (text.includes('Sample content')) throw new Error('the sample label is still showing after the clinic wrote its own text');
+  if (!text.includes('looks after families in Maadi')) throw new Error('the clinic text is missing from the public page');
+  if (!text.includes('hello@clinic-pr.test') || !text.includes('Maadi branch')) throw new Error('contact details or branches are missing from the public page');
+  await shot(pub, 'about-public');
+
+  // Arabic, right to left, on a phone
+  await pub.setViewportSize({ width: 390, height: 844 });
+  await pub.locator('.about-topbar-actions .secondary-btn').first().click();
+  await sleep(700);
+  const arabic = await pub.locator('body').innerText();
+  if (!arabic.includes('عيادة كيربوينت')) throw new Error('the Arabic About text is not shown in Arabic mode');
+  if ((await pub.locator('.about-page').getAttribute('dir')) !== 'rtl') throw new Error('the Arabic About page is not right-to-left');
+  await shot(pub, 'about-public-390-rtl');
+  await publicCtx.close();
+  await ctx.close();
+  return { slug };
+}
+
 export async function runJourneys() {
   const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--disable-dev-shm-usage'] });
   const results = [];
   const run = async (name, fn) => {
+    if (process.env.E2E_ONLY && !name.toLowerCase().includes(process.env.E2E_ONLY.toLowerCase())) return;
     try { const extra = await fn(browser); results.push({ name, ok: true, extra }); console.log(`PASS ${name}`); }
     catch (error) {
       const detail = String(error).split('\n')[0].slice(0, 220);
@@ -246,6 +301,7 @@ export async function runJourneys() {
   await run('waitlist on a full day, then a cancellation notice', waitlistJourney);
   await run('doctor sees the visit and the intake answers', doctorJourney);
   await run('admin adds an administrator, invoices and records a payment', adminJourney);
+  await run('admin writes the About page and the public page shows it', aboutJourney);
   await browser.close();
   return results;
 }

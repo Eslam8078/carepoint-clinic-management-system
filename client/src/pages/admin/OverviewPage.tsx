@@ -6,6 +6,14 @@ import { initials } from '../../lib/identity';
 import StatCard from '../../components/dashboard/StatCard';
 import type { AppointmentRow, Dashboard, User } from '../../types';
 
+/** A greeting that matches the clock, not a fixed "Good morning" at 9pm. */
+function greeting() {
+  const hour = new Date().getHours();
+  if (hour < 12) return tr('Good morning,');
+  if (hour < 18) return tr('Good afternoon,');
+  return tr('Good evening,');
+}
+
 export default function OverviewPage({ user }: { user: User }) {
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [appointments, setAppointments] = useState<AppointmentRow[]>([]);
@@ -27,7 +35,7 @@ export default function OverviewPage({ user }: { user: User }) {
   const statuses = dashboard?.statusCounts ?? [];
   const maxStatusCount = Math.max(1, ...statuses.map(item => item.count));
   return <div className="page">
-    <div className="page-heading"><div><div className="eyebrow">{today.toUpperCase()}</div><h1>{tr('Good morning,')} {user.fullName.split(' ')[0]} <span className="wave">✳</span></h1><p>{tr('Here’s what’s happening at your clinic today.')}</p></div><button className="primary-btn" onClick={()=>location.href='/appointments'}><Plus size={17}/> {tr('View appointments')}</button></div>
+    <div className="page-heading"><div><div className="eyebrow">{today.toUpperCase()}</div><h1>{greeting()} {user.fullName.split(' ')[0]} <span className="wave">✳</span></h1><p>{tr('Here’s what’s happening at your clinic today.')}</p></div><button className="primary-btn" onClick={()=>location.href='/appointments'}><Plus size={17}/> {tr('View appointments')}</button></div>
     {apiError && <div className="notice"><Activity size={17}/><span>{tr('Could not load live data:')} {apiError}{tr('. Check the API connection and your account permissions.')}</span></div>}
     <section className="stat-grid">{stats.map(s=><StatCard key={s.label} {...s}/>)}</section>
     <section className="content-grid">

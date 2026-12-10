@@ -12,6 +12,7 @@ const appointmentSchema = new Schema({
   intakeSummary: { type: String, maxlength: 1500 },
   redFlags: [{ _id: false, question: { type: String, maxlength: 300 }, answer: { type: String, maxlength: 120 } }],
   reminderSentAt: Date,
+  hourReminderSentAt: Date,
   reminderChannel: { type: String, enum: ['email'] },
   cancelledAt: Date,
   cancellationReason: { type: String, trim: true, maxlength: 500 },

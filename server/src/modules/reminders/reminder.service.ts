@@ -14,7 +14,15 @@ export const emailReminderProvider: ReminderProvider = {
   send: (message) => sendMail(message),
 };
 
-export interface ReminderRun { due: number; sent: number; failed: number; skippedReason?: 'email_not_configured' }
+export interface ReminderPass { due: number; sent: number }
+export interface ReminderRun {
+  due: number; sent: number; failed: number; skippedReason?: 'email_not_configured';
+  dayBefore: ReminderPass; hourBefore: ReminderPass;
+}
+
+/** Two reminders per visit: the day before, and about an hour before it starts. */
+const DAY_BEFORE_HOURS = 24;
+const HOUR_BEFORE_MS = 60 * 60_000;
 
 /**
  * Emails a reminder for every confirmed appointment that starts within `windowHours` and has not been reminded.
@@ -23,27 +31,36 @@ export interface ReminderRun { due: number; sent: number; failed: number; skippe
 export async function runDueReminders(options: { now?: Date; windowHours?: number; provider?: ReminderProvider } = {}): Promise<ReminderRun> {
   const now = options.now ?? new Date();
   const provider = options.provider ?? emailReminderProvider;
-  const until = new Date(now.getTime() + (options.windowHours ?? 24) * 3600_000);
-  const due = await Appointment.find({ status: 'confirmed', startAt: { $gt: now, $lte: until }, reminderSentAt: { $exists: false } }).limit(500).lean();
-  if (!provider.isConfigured()) return { due: due.length, sent: 0, failed: 0, skippedReason: 'email_not_configured' };
-  let sent = 0; let failed = 0;
-  for (const appointment of due) {
-    try {
-      const [patient, doctor, clinic] = await Promise.all([
-        User.findById(appointment.patientId).select('fullName email isActive').lean(),
-        Doctor.findById(appointment.doctorId).populate({ path: 'userId', select: 'fullName' }).lean() as Promise<any>,
-        Clinic.findById(appointment.clinicId).select('name timezone').lean(),
-      ]);
-      if (!patient?.email || patient.isActive === false) { failed++; continue; }
-      const when = new Intl.DateTimeFormat('en', { dateStyle: 'full', timeStyle: 'short', timeZone: clinic?.timezone ?? 'UTC' }).format(appointment.startAt);
-      await provider.send({
-        to: patient.email,
-        subject: `Reminder: your visit at ${clinic?.name ?? 'the clinic'} on ${when}`,
-        text: `Hello ${patient.fullName},\n\nThis is a reminder of your appointment with ${doctor?.userId?.fullName ?? 'your doctor'} at ${clinic?.name ?? 'the clinic'}.\nWhen: ${when} (clinic time)\n\nIf you cannot come, please cancel or reschedule from your Carepoint account so someone else can use the slot.\n`,
-      });
-      await Appointment.updateOne({ _id: appointment._id, reminderSentAt: { $exists: false } }, { $set: { reminderSentAt: new Date(), reminderChannel: provider.channel } });
-      sent++;
-    } catch { failed++; }
+  const dayHours = options.windowHours ?? DAY_BEFORE_HOURS;
+  const passes = [
+    { key: 'dayBefore' as const, flag: 'reminderSentAt', until: new Date(now.getTime() + dayHours * 3600_000), lead: 'tomorrow' },
+    { key: 'hourBefore' as const, flag: 'hourReminderSentAt', until: new Date(now.getTime() + HOUR_BEFORE_MS), lead: 'in about an hour' },
+  ];
+  const run: ReminderRun = { due: 0, sent: 0, failed: 0, dayBefore: { due: 0, sent: 0 }, hourBefore: { due: 0, sent: 0 } };
+  for (const pass of passes) {
+    const due = await Appointment.find({ status: 'confirmed', startAt: { $gt: now, $lte: pass.until }, [pass.flag]: { $exists: false } }).limit(500).lean();
+    run[pass.key].due = due.length;
+    run.due += due.length;
+    if (!provider.isConfigured()) { run.skippedReason = 'email_not_configured'; continue; }
+    for (const appointment of due) {
+      try {
+        const [patient, doctor, clinic] = await Promise.all([
+          User.findById(appointment.patientId).select('fullName email isActive').lean(),
+          Doctor.findById(appointment.doctorId).populate({ path: 'userId', select: 'fullName' }).lean() as Promise<any>,
+          Clinic.findById(appointment.clinicId).select('name timezone').lean(),
+        ]);
+        if (!patient?.email || patient.isActive === false) { run.failed++; continue; }
+        const when = new Intl.DateTimeFormat('en', { dateStyle: 'full', timeStyle: 'short', timeZone: clinic?.timezone ?? 'UTC' }).format(appointment.startAt);
+        await provider.send({
+          to: patient.email,
+          subject: `Reminder: your visit at ${clinic?.name ?? 'the clinic'} is ${pass.lead}`,
+          text: `Hello ${patient.fullName},\n\nThis is a reminder of your appointment with ${doctor?.userId?.fullName ?? 'your doctor'} at ${clinic?.name ?? 'the clinic'}.\nWhen: ${when} (clinic time), ${pass.lead}.\n\nIf you cannot come, please cancel or reschedule from your Carepoint account so someone else can use the slot.\n`,
+        });
+        await Appointment.updateOne({ _id: appointment._id, [pass.flag]: { $exists: false } }, { $set: { [pass.flag]: new Date(), reminderChannel: provider.channel } });
+        run[pass.key].sent++;
+        run.sent++;
+      } catch { run.failed++; }
+    }
   }
-  return { due: due.length, sent, failed };
+  return run;
 }

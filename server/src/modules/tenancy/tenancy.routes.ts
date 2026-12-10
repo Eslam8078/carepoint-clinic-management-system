@@ -3,14 +3,14 @@ import rateLimit from 'express-rate-limit';
 import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
 import { z } from 'zod';
-import { authenticate, requirePlatformAdmin } from '../../middleware/authenticate.js';
+import { authenticate, requirePlatformAdmin, requireTenant, clinicIdOf } from '../../middleware/authenticate.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { HttpError } from '../../utils/httpError.js';
 import { isValidTimeZone } from '../../utils/timezone.js';
 import { User } from '../users/user.model.js';
 import { Doctor } from '../doctors/doctor.model.js';
 import { AuditLog } from '../clinical/clinical.models.js';
-import { Clinic, ClinicMembership } from './tenancy.models.js';
+import { Clinic, ClinicBranch, ClinicMembership } from './tenancy.models.js';
 
 export const clinicRouter = Router();
 export const platformRouter = Router();
@@ -21,6 +21,34 @@ const publicLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 60, standardH
 clinicRouter.get('/public', publicLimiter, asyncHandler(async (_req, res) => {
   const data = await Clinic.find({ status: 'active' }).select('name slug timezone').sort({ name: 1 }).limit(200).lean();
   res.json({ data });
+}));
+
+/** The signed-in person's active clinic: name, currency and the public About copy the app needs to render money and the About page. */
+clinicRouter.get('/current', authenticate, requireTenant, asyncHandler(async (req, res) => {
+  const clinic = await Clinic.findOne({ _id: clinicIdOf(req), status: 'active' })
+    .select('name slug timezone phone email address settings.currency settings.aboutText settings.aboutTextAr').lean();
+  if (!clinic) throw new HttpError(404, 'Clinic not found');
+  res.json({ data: clinic });
+}));
+
+/**
+ * Public About page for one clinic. Only fields a clinic chooses to publish, and only for an ACTIVE clinic.
+ * `isSample` tells the app to label the copy as placeholder text until an admin writes the real thing.
+ */
+clinicRouter.get('/:slug/about', publicLimiter, asyncHandler(async (req, res) => {
+  const clinic = await Clinic.findOne({ slug: String(req.params.slug).toLowerCase(), status: 'active' })
+    .select('name slug timezone phone email address settings.currency settings.aboutText settings.aboutTextAr').lean();
+  if (!clinic) throw new HttpError(404, 'Clinic not found');
+  const branches = await ClinicBranch.find({ clinicId: clinic._id, isActive: true }).select('name address phone').sort({ name: 1 }).limit(50).lean();
+  const settings = (clinic.settings ?? {}) as { currency?: string; aboutText?: string; aboutTextAr?: string };
+  res.json({ data: {
+    name: clinic.name, slug: clinic.slug, timezone: clinic.timezone,
+    phone: clinic.phone, email: clinic.email, address: clinic.address,
+    currency: settings.currency ?? 'EGP',
+    aboutText: settings.aboutText ?? '', aboutTextAr: settings.aboutTextAr ?? '',
+    isSample: !settings.aboutText && !settings.aboutTextAr,
+    branches: branches.map((b) => ({ name: b.name, address: b.address, phone: b.phone })),
+  } });
 }));
 
 /** The caller's own memberships (never anybody else's). */

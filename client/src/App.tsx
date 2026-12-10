@@ -6,6 +6,8 @@ import PasswordReset from './components/auth/PasswordReset';
 import ClinicPicker from './components/auth/ClinicPicker';
 import AdminLayout from './layouts/AdminLayout';
 import PlatformPage from './pages/PlatformPage';
+import AboutPage from './pages/AboutPage';
+import { setClinicInfo, type ClinicInfo } from './lib/clinic';
 import RolePortalPage from './pages/portal/RolePortalPage';
 import { applyUiPreferences, readUiPreferences } from './lib/uiPreferences';
 import { applyLang, getLang, subscribeLang, tr, type Lang } from './lib/i18n';
@@ -23,6 +25,7 @@ export default function App() {
   const [active, setActive] = useState<Membership | null>(null);
   const [checking, setChecking] = useState(true);
   const [view, setView] = useState<'login' | 'forgot'>('login');
+  const [, setClinicTick] = useState(0);
   /** A reset link lands on /?token=… ; the token is used once and then dropped from the URL. */
   const [resetToken, setResetToken] = useState<string | null>(() => {
     try { return new URLSearchParams(window.location.search).get('token'); } catch { return null; }
@@ -36,7 +39,9 @@ export default function App() {
     setUser(nextUser); setMemberships(list);
     const saved = list.find((m) => m.clinicId === getClinicId());
     const chosen = saved ?? (list.length === 1 ? list[0] : null);
-    setClinicId(chosen?.clinicId ?? null); setActive(chosen);
+    setClinicId(chosen?.clinicId ?? null);
+    if (chosen) void loadClinicInfo(); else setClinicInfo(null);
+    setActive(chosen);
   };
 
   useEffect(() => {
@@ -48,11 +53,20 @@ export default function App() {
     }).finally(() => setChecking(false));
   }, []);
 
+  /** Currency and public details of the active clinic, so money is always shown with its currency. */
+  const loadClinicInfo = async () => {
+    try { setClinicInfo(await api<ClinicInfo>('/clinics/current')); }
+    catch { setClinicInfo(null); }
+    finally { setClinicTick((tick) => tick + 1); }
+  };
+
   const logout = async (revokeServerSession = true) => {
     try { if (revokeServerSession) await api('/auth/logout', { method: 'POST' }); } catch { /* clear locally anyway */ }
     finally { setAccessToken(null); setClinicId(null); setActive(null); setMemberships([]); setUser(null); }
   };
 
+  const isAboutPage = (() => { try { return window.location.pathname.replace(/\/+$/, '') === '/about'; } catch { return false; } })();
+  if (isAboutPage) return <AboutPage lang={lang} onToggleLang={() => applyLang(lang === 'en' ? 'ar' : 'en')} />;
   if (checking) {
     return <div className="boot-screen"><div className="brand-mark"><HeartPulse size={24} /></div><span>{tr('Preparing your workspace…')}</span></div>;
   }

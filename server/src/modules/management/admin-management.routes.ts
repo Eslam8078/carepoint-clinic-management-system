@@ -195,8 +195,13 @@ managementRouter.patch('/appointments/:id/status', asyncHandler(async (req, res)
 // ---- Clinic profile, branches, staff and memberships (all scoped to the active clinic) ----
 const clinicProfileSchema = z.object({
   name: z.string().trim().min(2).max(120).optional(), phone: z.string().trim().max(30).optional(), address: z.string().trim().max(300).optional(),
+  email: z.string().trim().email().max(200).optional(),
   timezone: z.string().refine(isValidTimeZone, 'timezone must be a valid IANA identifier').optional(),
-  settings: z.object({ cancellationWindowHours: z.number().int().min(0).max(720).optional() }).strict().optional(),
+  settings: z.object({
+    cancellationWindowHours: z.number().int().min(0).max(720).optional(),
+    aboutText: z.string().trim().max(4000).optional(),
+    aboutTextAr: z.string().trim().max(4000).optional(),
+  }).strict().optional(),
 }).strict();
 
 managementRouter.get('/clinic', asyncHandler(async (req, res) => {
