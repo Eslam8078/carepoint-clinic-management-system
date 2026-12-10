@@ -58,7 +58,7 @@ export default function StaffAdminsPage() {
     <div className="page-heading"><div><div className="eyebrow">{tr('TEAM & SETUP')}</div><h1>{tr('Administrators')}</h1><p>{tr('Administrators manage staff, schedules, records and billing for this clinic.')}</p></div></div>
     {error && <div className="notice error-box" role="alert"><span>{error}</span><button className="text-link" onClick={() => void load()}>{tr('Retry')}</button></div>}
     {notice && <div className="notice success-notice" role="status">{notice}</div>}
-    <div className="content-grid">
+    <div className="admin-stack">
       <section className="panel">
         <div className="panel-heading"><div><h2>{tr('Add an administrator')}</h2><p>{tr('They can sign in immediately with the password you set here.')}</p></div><span className="settings-icon"><UserPlus size={18}/></span></div>
         <form className="admin-form" onSubmit={createAdmin}>

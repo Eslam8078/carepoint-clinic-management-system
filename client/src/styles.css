@@ -211,3 +211,15 @@ html[dir='rtl'] input[type='email'], html[dir='rtl'] input[type='password'], htm
 .slot-empty{display:grid;gap:6px;justify-items:start}
 @media(max-width:480px){.waitlist-row{flex-wrap:wrap}.waitlist-row .text-link{margin-inline-start:42px}}
 :root[data-theme="dark"] .waitlist-row{background:#182635;border-color:#2a3548}:root[data-theme="dark"] .waitlist-copy strong{color:#e5ecf7}:root[data-theme="dark"] .waitlist-copy span{color:#a2aec2}:root[data-theme="dark"] .waitlist-notified{background:#17352f;border-color:#265e55}
+
+/* Admin pages: stacked cards read better than a cramped two-column split. */
+.admin-stack{display:grid;gap:18px}
+.admin-stack .table-panel{padding-top:0}
+.admins-table td:nth-child(2){word-break:break-word}
+/* Clinical: the two forms are separate cards, so their fields line up with their own headings. */
+.clinical-entry-grid>form{background:#fff;border:1px solid #e8edf3;border-radius:13px;padding:16px 17px}
+.clinical-entry-grid>form h3{margin:0 0 14px;font-size:13px;color:#2b3547}
+.clinical-entry-grid>form .primary-btn{justify-self:start;margin-top:4px}
+:root[data-theme="dark"] .clinical-entry-grid>form{background:#172234;border-color:#2a3548}
+:root[data-theme="dark"] .clinical-entry-grid>form h3{color:#e5ecf7}
+@media(max-width:680px){.clinical-entry-grid>form{padding:14px}}

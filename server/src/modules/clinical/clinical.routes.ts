@@ -175,7 +175,7 @@ clinicalRouter.get('/lab-orders', asyncHandler(async (req, res) => {
   const filter: Record<string, unknown> = { clinicId: clinicIdOf(req) };
   if (req.auth!.role === 'patient') filter.patientId = req.auth!.userId;
   if (req.auth!.role === 'doctor') filter.doctorId = (await currentDoctor(req.auth!.userId))._id;
-  const labOrders = await LabOrder.find(filter).select('-resultFileUrl').sort({ createdAt: -1 }).limit(100).lean();
+  const labOrders = await LabOrder.find(filter).select('-resultFileUrl').populate('patientId', 'fullName').sort({ createdAt: -1 }).limit(100).lean();
   await writeAudit(clinicIdOf(req), req.auth!.userId, 'list', 'lab_order', 'collection', req.auth!.role === 'patient' ? req.auth!.userId : undefined, { count: labOrders.length }, req.ip);
   res.json({ data: labOrders });
 }));
@@ -278,7 +278,7 @@ clinicalRouter.post('/invoices', authorize('admin'), asyncHandler(async (req, re
 clinicalRouter.get('/invoices', asyncHandler(async (req, res) => {
   const clinicId = clinicIdOf(req);
   const filter = req.auth!.role === 'patient' ? { clinicId, patientId: req.auth!.userId } : req.auth!.role === 'doctor' ? { _id: { $exists: false } } : { clinicId };
-  const invoices = await Invoice.find(filter).sort({ createdAt: -1 }).limit(100).lean();
+  const invoices = await Invoice.find(filter).populate('patientId', 'fullName').sort({ createdAt: -1 }).limit(100).lean();
   await writeAudit(clinicIdOf(req), req.auth!.userId, 'list', 'invoice', 'collection', req.auth!.role === 'patient' ? req.auth!.userId : undefined, { count: invoices.length }, req.ip);
   res.json({ data: invoices });
 }));

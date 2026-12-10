@@ -102,6 +102,10 @@ describe('Scenario A: full clinic journey through the HTTP API', () => {
     expect(inv.status).toBe(201);
     expect(inv.body.data).toMatchObject({ subtotal: 550.5, discount: 50.5, total: 500, status: 'unpaid' });
     ctx.invoiceId = inv.body.data._id;
+    const listed = await request(app).get('/api/v1/clinical/invoices').set(ctx.admin);
+    expect(listed.status).toBe(200);
+    const row = listed.body.data.find((i: { _id: string }) => i._id === ctx.invoiceId);
+    expect(row.patientId).toMatchObject({ fullName: expect.any(String) }); // the invoices table shows the patient's name, not a dash
     expect((await request(app).post('/api/v1/clinical/invoices').set(ctx.admin).send(body)).status).toBeGreaterThanOrEqual(400); // unique invoice per appointment
     expect((await request(app).post('/api/v1/clinical/invoices').set(ctx.admin).send({ ...body, appointmentId: ctx.appointmentId, discount: 9999 })).status).toBe(400);
     const pay = (amount: number) => request(app).post(`/api/v1/clinical/invoices/${ctx.invoiceId}/payments`).set(ctx.admin).send({ amount, method: 'cash' });
