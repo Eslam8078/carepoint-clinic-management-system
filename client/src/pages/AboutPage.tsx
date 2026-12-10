@@ -13,6 +13,13 @@ type About = {
 const SAMPLE_EN = 'Carepoint Clinic is a sample clinic page. Write the real story of your clinic here: when it opened, the care it is known for, and what a first visit looks like.';
 const SAMPLE_AR = 'عيادة كيربوينت دي صفحة تجريبية. اكتب هنا الحكاية الحقيقية لعيادتك: بدأت إمتى، وإيه اللي بتتميز بيه في الرعاية، وإيه اللي بيحصل في أول زيارة.';
 
+/** The hero shows one line; the full text belongs to the "Our clinic" section below it. */
+function firstSentence(text: string) {
+  const line = text.split('\n')[0];
+  const match = /^(.{20,160}?[.!?])\s/.exec(line);
+  return match ? match[1] : line;
+}
+
 export default function AboutPage({ lang, onToggleLang }: { lang: Lang; onToggleLang: () => void }) {
   const [data, setData] = useState<About | null>(null);
   const [error, setError] = useState('');
@@ -59,7 +66,7 @@ export default function AboutPage({ lang, onToggleLang }: { lang: Lang; onToggle
       <section className="about-hero">
         <div className="eyebrow">{tr('ABOUT THE CLINIC')}</div>
         <h1>{data.name}</h1>
-        <p>{story.split('\n')[0]}</p>
+        <p>{firstSentence(story)}</p>
         {data.isSample && <div className="about-sample"><span>{tr('Sample content')}</span> {tr('This text is placeholder copy. A clinic administrator replaces it from Clinic profile.')}</div>}
       </section>
 
