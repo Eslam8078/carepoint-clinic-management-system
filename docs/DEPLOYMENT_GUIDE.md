@@ -21,7 +21,6 @@ Do not commit the populated `.env` file. Confirm MongoDB replica-set initializat
 - Set `NODE_ENV=production`.
 - Use unique high-entropy JWT and administrator secrets through a secret manager.
 - Set exact allowed `CLIENT_ORIGIN`.
-- Configure Paymob secrets only through deployment secrets; enable only after sandbox verification.
 - Terminate TLS at a trusted reverse proxy/load balancer.
 - Restrict database network access and enforce authentication.
 - Use persistent encrypted backups and perform restore drills.

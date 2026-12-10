@@ -11,7 +11,6 @@ Use a layered strategy:
 
 ## Existing automated tests found
 - `server/src/modules/appointments/appointment.service.test.ts`
-- `server/src/modules/payments/paymob.provider.test.ts`
 - `server/src/modules/auth/auth.schemas.test.ts` (added in the 2026-11-03 continuation)
 
 The client package has no test script/framework declared in the supplied manifest.
@@ -37,7 +36,6 @@ A MongoDB replica set is required for transaction-backed integration tests. Neve
 - Backend TypeScript build: not run; dependencies unavailable.
 - Frontend production build: not run; dependencies unavailable.
 - MongoDB integration/concurrency tests: not run; no configured test replica set supplied.
-- Paymob sandbox callbacks: not run; no merchant credentials or public callback endpoint supplied.
 - Docker deployment: not run.
 
 ## Required test cases
@@ -51,7 +49,6 @@ A MongoDB replica set is required for transaction-backed integration tests. Neve
 - Medical record requires completed appointment and authorized doctor.
 - Prescription/lab order must reference a record owned by the doctor.
 - Invoice uniqueness and payment balance cannot exceed total.
-- Invalid HMAC, wrong order/integration/currency/amount and duplicate Paymob callbacks.
 - Review eligibility and moderation.
 - Notification recipient isolation.
 - Cross-clinic isolation after tenant migration.
@@ -61,7 +58,6 @@ A MongoDB replica set is required for transaction-backed integration tests. Neve
 
 ## Latest regression coverage added (execution pending)
 
-- Paymob state classifier: pending, successful, final unsuccessful, voided/errored and ambiguous callback state.
 - Appointment no-show timing: before `endAt`, exactly at `endAt`, after `endAt`, and prohibition after doctor check-in.
 - Patient appointment history pagination: defaults, valid query values and invalid boundaries.
 
@@ -75,11 +71,10 @@ These cases were added to the Vitest source files. The Vitest suite itself was n
 - `server/src/modules/auth/auth.schemas.test.ts`: phone character/digit validation and optional clearing of phone.
 
 ## Latest execution results
-- `node /mnt/data/carepoint-current/verify.cjs`: syntax transpilation and existing Paymob/status smoke assertions executed successfully (see final delivery report for exact count).
+- `node /mnt/data/carepoint-current/verify.cjs`: syntax transpilation and status smoke assertions executed successfully (see final delivery report for exact count).
 - Focused executable smoke checks against the pure clinical workflow and schedule helpers executed successfully.
 - `npm install --ignore-scripts --no-audit --no-fund` was attempted again but timed out after 55 seconds.
 - `tsc -p server/tsconfig.json --noEmit` could not perform a meaningful project type-check because runtime and type dependencies were unavailable (`TS2307` missing package/type declarations, plus follow-on implicit-any diagnostics). Do not treat that output as a valid passing or failing dependency-resolved build.
-- Vitest, full server/client build, MongoDB integration tests and Paymob sandbox acceptance remain unverified.
 
 ### Frontend unit test baseline added
 - `client/src/features/exports/exportCsv.test.ts` covers quoted fields, Unicode, commas, newlines, nullish values and spreadsheet formula-prefix neutralization.
@@ -89,7 +84,6 @@ These cases were added to the Vitest source files. The Vitest suite itself was n
 
 ## Latest verification snapshot
 - TypeScript/TSX syntax transpilation: 78 source files, zero syntax diagnostics. This is syntax validation only, not a type-check or production build.
-- Paymob/HMAC source smoke checks: 7 assertions passed.
 - Appointment status source smoke checks: 3 assertions passed.
 - CSV serializer smoke checks: 3 assertions passed.
 - Clinical workflow/date/schedule consistency smoke checks: 14 assertions passed.
@@ -98,4 +92,4 @@ These cases were added to the Vitest source files. The Vitest suite itself was n
 
 - Appointment booking/cancellation/reschedule audit events, invoice creation, review submission and review moderation now share the transaction with their state changes; verify commit/rollback behavior in MongoDB replica-set integration tests.
 
-Latest code snapshot after adding active-schedule checks, patient payment-history UI, and client CSV tests: 78 TS/TSX source files transpiled with 0 syntax diagnostics; 7 Paymob/HMAC, 3 appointment-status, 3 CSV, and 14 clinical/date/schedule helper smoke assertions passed. Four pure helper/serializer modules also passed strict TypeScript checking with the globally installed compiler. Full dependency-aware type-check, Vitest, builds and integration testing remain blocked by missing npm dependencies.
+Latest code snapshot after adding active-schedule checks, patient payment-history UI, and client CSV tests: 78 TS/TSX source files transpiled with 0 syntax diagnostics; 3 appointment-status, 3 CSV, and 14 clinical/date/schedule helper smoke assertions passed. Four pure helper/serializer modules also passed strict TypeScript checking with the globally installed compiler. Full dependency-aware type-check, Vitest, builds and integration testing remain blocked by missing npm dependencies.

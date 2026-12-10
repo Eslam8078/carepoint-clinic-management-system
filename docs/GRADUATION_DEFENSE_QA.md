@@ -14,7 +14,6 @@ Answers are deliberately scoped to the current repository. Do not claim multi-te
    It provides clear domain boundaries without the operational cost of distributed services. For a graduation project and current scale, one deployable API is easier to test and operate.
 
 4. **What are the main system components?**  
-   React/TypeScript client, Express/TypeScript API, MongoDB persistence and a Paymob hosted-checkout adapter.
 
 5. **What is the difference between frontend and backend validation?**  
    Frontend validation improves usability. Backend validation is authoritative because clients can be modified or bypassed.
@@ -144,19 +143,17 @@ Answers are deliberately scoped to the current repository. Do not claim multi-te
 44. **What is webhook idempotency?**  
     Processing the same event more than once has the same effect as processing it once. Payment state guards and unique identifiers help enforce this.
 
-45. **What if Paymob sends the same callback twice?**  
     The handler should detect the already-paid attempt and avoid applying the invoice balance a second time. Duplicate callback tests are required.
 
 46. **What if the amount or currency differs?**  
     Reject the callback and do not mutate invoice/payment state.
 
-47. **Has the live Paymob flow been verified?**  
     Not in this audit. Merchant sandbox credentials and a reachable HTTPS callback endpoint were not provided.
 
 ## Testing and delivery
 
 48. **What tests exist?**  
-    The repository includes appointment service tests and Paymob provider signature tests. Broader API, UI and E2E coverage remains to be added.
+    The repository includes appointment service tests and API integration tests. Broader API, UI and E2E coverage remains to be added.
 
 49. **Why test unauthorized access?**  
     A feature may work for a valid user but still leak data to another user. Negative tests verify the security boundary.

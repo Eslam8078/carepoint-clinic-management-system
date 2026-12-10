@@ -31,7 +31,6 @@ This document explains where each responsibility belongs. New features should ex
 | `server/src/middleware/` | Authentication, role enforcement, and per-request correlation IDs |
 | `server/src/modules/auth/` | Registration, login, and user identity |
 | `server/src/modules/appointments/` | Appointment model, slot reservation, lifecycle rules, booking services |
-| `server/src/modules/payments/` | Payment orchestration, Paymob checkout adapter, callback verification, and payment-attempt persistence |
 | `server/src/modules/doctors/` | Doctor discovery and availability |
 | `server/src/modules/schedules/` | Weekly schedule management and slot generation |
 | `server/src/modules/specialties/` | Specialty discovery and model |

@@ -6,7 +6,6 @@ A release must not be promoted to production until all of the following are true
 
 - Server TypeScript build and client production build pass.
 - Unit and integration tests pass against a MongoDB replica set.
-- Payment success, decline, duplicate webhook, mismatched amount, and expired checkout scenarios pass in Paymob test mode.
 - Authorization tests cover patient, doctor, receptionist, and administrator access paths that exist in the release.
 - A backup has been restored successfully in a non-production environment.
 - Production secrets are injected by the deployment platform and are not stored in source control.

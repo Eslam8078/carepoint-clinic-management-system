@@ -10,7 +10,6 @@ flowchart LR
   A --> M[Auth / RBAC Middleware]
   M --> D[Domain Modules]
   D --> DB[(MongoDB)]
-  D --> P[Paymob Hosted Checkout]
   A --> O[Request Context / Errors / Rate Limits]
 ```
 
@@ -36,7 +35,6 @@ MongoDB collections are represented by Mongoose models. Important relationships 
 Authentication establishes a user identity and role. Authorization is enforced in route middleware and service queries. Current tenant model is single-clinic; no safe tenant context is established across all queries.
 
 ## Integration architecture
-Paymob hosted checkout is isolated behind the payment module/provider adapter. Callback signature and transaction data are validated server-side. Live merchant acceptance remains unverified.
 
 ## Deployment architecture
 Docker Compose runs the API, client/reverse proxy and MongoDB configuration. Environment examples are provided. Full clean deployment verification could not be completed because dependencies could not be installed in this environment.

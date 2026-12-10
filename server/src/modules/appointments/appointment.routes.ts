@@ -13,6 +13,7 @@ import { HttpError } from '../../utils/httpError.js';
 import { canCheckIn, canDoctorTransition, canMarkNoShow, type AppointmentStatus } from './appointment-status.js';
 import { queueForAppointment } from './queue.service.js';
 import { notifyAppointmentParties } from '../notifications/notification.service.js';
+import { notifyWaitlistOfFreedSlot, slotIdOfAppointment, markBooked } from '../waitlist/waitlist.service.js';
 import mongoose from 'mongoose';
 import { AuditLog } from '../clinical/clinical.models.js';
 
@@ -32,6 +33,8 @@ appointmentRouter.post('/', authenticate, requireTenant, authorize('patient'), a
   const input = bookAppointmentSchema.parse(req.body);
   const appointment = await service.book(req.tenant!, req.auth!.userId, input.timeSlotId, input.reason, input.intakeAnswers);
   await notifyAppointmentParties(String(appointment._id), 'booked', req.auth!.userId);
+  // booking the freed day closes the patient's own waitlist place there
+  await markBooked(String(clinicIdOf(req)), req.auth!.userId, String(appointment.doctorId), new Date(appointment.startAt));
   res.status(201).json({ data: appointment });
 }));
 
@@ -40,13 +43,17 @@ appointmentRouter.patch('/:id/cancel', authenticate, requireTenant, authorize('p
   const clinic = await Clinic.findById(req.tenant!.clinicId).select('settings').lean();
   const appointment = await service.cancel(req.tenant!, req.auth!.userId, req.params.id, input.reason, clinic?.settings?.cancellationWindowHours ?? 0);
   await notifyAppointmentParties(String(appointment._id), 'cancelled', req.auth!.userId);
+  // the freed time goes to whoever is waiting on that doctor's day
+  await notifyWaitlistOfFreedSlot(String(clinicIdOf(req)), String(appointment.timeSlotId));
   res.json({ data: appointment });
 }));
 
 appointmentRouter.patch('/:id/reschedule', authenticate, requireTenant, authorize('patient'), asyncHandler(async (req, res) => {
   const input = rescheduleAppointmentSchema.parse(req.body);
+  const previousSlotId = await slotIdOfAppointment(String(clinicIdOf(req)), req.params.id);
   const appointment = await service.reschedule(req.tenant!, req.auth!.userId, req.params.id, input.timeSlotId);
   await notifyAppointmentParties(String(appointment._id), 'rescheduled', req.auth!.userId);
+  if (previousSlotId) await notifyWaitlistOfFreedSlot(String(clinicIdOf(req)), previousSlotId);
   res.json({ data: appointment });
 }));
 

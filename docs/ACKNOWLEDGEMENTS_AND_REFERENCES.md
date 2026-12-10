@@ -18,7 +18,6 @@
 - Vitest
 - Supertest
 - Docker Compose
-- Paymob hosted checkout integration
 
 ## Official documentation references
 - React: https://react.dev/
@@ -30,6 +29,5 @@
 - Zod: https://zod.dev/
 - OWASP Cheat Sheet Series: https://cheatsheetseries.owasp.org/
 - Docker Compose: https://docs.docker.com/compose/
-- Paymob documentation: https://docs.paymob.com/
 
 References listed here are official documentation entry points relevant to the identified stack. This delivery did not perform a fresh external documentation review or independently validate provider account configuration.

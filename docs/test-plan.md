@@ -74,29 +74,6 @@ Do not call the system production-ready until all automated checks pass in CI, m
 - Re-run the seed and verify that it does not create duplicate sample appointments, records, prescriptions, lab orders, or invoices.
 
 
-## Paymob payment acceptance checks
-
-- [ ] With Paymob variables unset, checkout fails closed with a service-unavailable response and no provider request.
-- [ ] A patient cannot create checkout for another patient's invoice, a void invoice, or a fully paid invoice.
-- [ ] The client cannot choose the amount or currency; the amount sent to Paymob equals the outstanding invoice balance in piasters.
-- [ ] A profile without a valid international phone number cannot start checkout.
-- [ ] Two concurrent checkout requests for the same invoice cannot create two active pending attempts.
-- [ ] Invalid/missing HMAC callbacks are rejected and do not mutate invoices or attempts.
-- [ ] Valid callbacks with a mismatched order, integration ID, currency or amount are rejected.
-- [ ] A successful callback atomically marks the attempt paid and updates the invoice exactly once.
-- [ ] Replaying the same successful callback does not add a second invoice payment.
-- [ ] Failed, pending, voided and refunded transactions do not mark the invoice paid.
-- [ ] The browser redirect alone never changes payment status.
-- [ ] Test-mode card and wallet flows are verified against the merchant's enabled integration methods before enabling production credentials.
-
-
-## Additional Paymob transaction-state regression tests
-
-- A signed callback with `pending=true` must leave the payment attempt pending and must not fail or settle the invoice.
-- A later signed final success callback for the same order can still settle the invoice exactly once.
-- A signed final decline (`pending=false`, `success=false`) moves only a pending attempt to failed.
-- Missing/ambiguous transaction state flags are rejected instead of being guessed as a decline.
-
 ## Additional session and UI checks
 
 - After password change, the current user is locally signed out without calling the logout endpoint using an access token whose token version has already been revoked.
@@ -105,10 +82,8 @@ Do not call the system production-ready until all automated checks pass in CI, m
 
 ## Payment provider signature tests
 
-- A valid Paymob HMAC is accepted.
 - A changed amount with the original HMAC is rejected.
 - Malformed and incorrectly sized signatures are rejected.
-- In the Paymob test environment, verify success, decline, callback replay, duplicate callback, mismatched currency, mismatched amount, wrong integration ID, and expired checkout.
 - Verify the browser redirect never changes invoice status.
 
 

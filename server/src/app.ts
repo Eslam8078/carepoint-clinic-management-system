@@ -21,7 +21,7 @@ import { managementRouter } from './modules/management/admin-management.routes.j
 import { scheduleRouter } from './modules/schedules/schedule.routes.js';
 import { notificationRouter } from './modules/notifications/notification.routes.js';
 import { clinicalRouter } from './modules/clinical/clinical.routes.js';
-import { paymentRouter, paymentWebhookRouter } from './modules/payments/payment.routes.js';
+import { waitlistRouter } from './modules/waitlist/waitlist.routes.js';
 import { clinicRouter, platformRouter } from './modules/tenancy/tenancy.routes.js';
 import { requestContext } from './middleware/request-context.js';
 
@@ -36,12 +36,11 @@ app.use(cookieParser());
 app.use(express.urlencoded({ extended: false, limit: '20kb' }));
 app.use('/api/v1', rateLimit({ windowMs: 15 * 60 * 1000, limit: 300, standardHeaders: true, legacyHeaders: false }));
 app.use(express.json({ limit: '100kb' }));
-app.use('/api/v1/webhooks', rateLimit({ windowMs: 60 * 1000, limit: 60, standardHeaders: true, legacyHeaders: false }), paymentWebhookRouter);
 app.use(morgan(env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 app.use('/api/v1/auth', rateLimit({ windowMs: 15 * 60 * 1000, limit: 100, standardHeaders: true, legacyHeaders: false }), authRouter);
 app.get('/api/v1/health', (_req, res) => {
   const mail = mailStatus();
-  res.json({ data: { status: 'ok', timestamp: new Date().toISOString(), mailConfigured: mail.configured, mailReason: mail.reason, mailDelivery: mail.delivery, paymentsConfigured: Boolean(env.PAYMOB_SECRET_KEY) } });
+  res.json({ data: { status: 'ok', timestamp: new Date().toISOString(), mailConfigured: mail.configured, mailReason: mail.reason, mailDelivery: mail.delivery } });
 });
 app.get('/api/v1/health/ready', (_req, res) => {
   const ready = mongoose.connection.readyState === 1;
@@ -54,9 +53,9 @@ app.use('/api/v1/admin/manage', managementRouter);
 app.use('/api/v1/schedules', scheduleRouter);
 app.use('/api/v1/notifications', notificationRouter);
 app.use('/api/v1/clinical', clinicalRouter);
-app.use('/api/v1/payments', rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false }), paymentRouter);
 app.use('/api/v1/doctors', doctorRouter);
 app.use('/api/v1/intake', intakeRouter);
+app.use('/api/v1/waitlist', waitlistRouter);
 app.use('/api/v1/internal/reminders', reminderRouter);
 app.use('/api/v1/appointments', appointmentRouter);
 app.use('/api/v1/admin', adminRouter);

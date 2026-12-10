@@ -9,7 +9,6 @@ import { MedicalRecord, Prescription, Invoice, LabOrder, AuditLog, DoctorReview 
 import { Clinic, ClinicBranch, ClinicMembership } from '../modules/tenancy/tenancy.models.js';
 import { RefreshSession, PasswordReset } from '../modules/auth/session.model.js';
 import { IntakeQuestion } from '../modules/intake/intake.model.js';
-import { PaymentAttempt } from '../modules/payments/payment.model.js';
 
 
 export async function ensureIndexes() {
@@ -32,6 +31,5 @@ export async function ensureIndexes() {
   await AuditLog.createIndexes();
   await DoctorReview.createIndexes();
   await IntakeQuestion.createIndexes();
-  await PaymentAttempt.createIndexes();
   console.info('Required database indexes are present');
 }

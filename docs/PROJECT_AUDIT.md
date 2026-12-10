@@ -13,9 +13,8 @@
 | Tenant isolation | Existing documentation explicitly calls current release single-clinic | Critical blocker for SaaS claim |
 | Scheduling | Transaction-backed slot reservation, cancellation and rescheduling | Good design; replica-set concurrency tests still required |
 | Clinical data | Records, prescriptions, lab orders and invoices modeled | Core workflows present; deeper lifecycle and authorization tests required |
-| Payments | Paymob hosted checkout and HMAC verification code | Integration exists; merchant sandbox verification remains a release gate |
+| Payments | Manual payment recording against invoices | Works; no online provider release gate |
 | Frontend | Role portals and admin pages | Some flows/pages are generic; full patient/doctor UX and accessibility verification incomplete |
-| Tests | Appointment service and Paymob provider tests | Narrow coverage; no frontend/E2E suite found |
 | Documentation | Existing architecture, API, security, deployment, test plan and ERD docs | Useful but incomplete relative to requested package |
 | Deployment | Dockerfiles, Compose, Mongo initialization and CI | Configuration present; full workflow not verified in this environment |
 
@@ -112,7 +111,6 @@
 | P0 | Decide single-clinic graduation scope vs SaaS tenant migration | Product/academic scope decision | Scope is explicit; no multi-tenant claims unless tenant tests pass |
 | P0 | Auth lifecycle and object authorization tests | Test DB, auth fixtures | Foreign patient/doctor/resource IDs return safe denial; logout/revocation behavior tested |
 | P0 | Appointment concurrency integration tests | MongoDB replica set | Concurrent same-slot requests yield exactly one confirmed booking |
-| P0 | Paymob sandbox verification | Merchant sandbox credentials + public HTTPS callback | HMAC, amount, currency, integration, replay and duplicate callback tests pass |
 | P1 | Clinic timezone and scheduling | Timezone decision | DST and clinic-local hours test matrix passes |
 | P1 | Private clinical file handling | Storage provider | Unauthorized download denied; type/size validation and audit tested |
 | P1 | Frontend tests and E2E | Stable API/test DB | Patient-to-review journey and negative access cases pass |
@@ -122,7 +120,6 @@
 
 ## Audit limitations
 - Inspection was performed against the supplied ZIP, not a live deployment.
-- No real database, Paymob merchant account, production credentials or staging environment was supplied.
 - Dependency installation was blocked by DNS/network access; builds and automated tests were not verified.
 - No claim of regulatory compliance or production readiness is made.
 
@@ -139,16 +136,12 @@ The following application changes were made after the initial audit package:
 - Added doctor portal controls for adding, pausing and reactivating the doctor’s own weekly schedule blocks; slot generation remains administrator-only.
 - Added patient/doctor/admin UI for general profile settings and doctor UI for permitted professional profile fields.
 - Rechecked doctor active status inside the booking transaction immediately before creating an appointment.
-- Corrected the sample Paymob environment files so the webhook/redirect URLs are blank when Paymob is disabled; the previous placeholders made the all-or-none configuration check fail on a default copied file.
-- Made Paymob HMAC verification accept an explicit secret parameter for deterministic unit testing while retaining the configured secret as the production default.
 - Added auth schema tests covering forbidden profile fields, password-change validation and registration role spoofing.
 
-**Verification:** 71 TypeScript/TSX source files were transpiled with the globally installed TypeScript compiler API with zero syntax diagnostics. This is a syntax check only, not a TypeScript type-check or production build. `npm install` could not reach `registry.npmjs.org` (`EAI_AGAIN` DNS/network error), so Vitest, backend build, frontend build, MongoDB integration tests and Paymob sandbox tests remain unrun.
 
 
 ### Continuation changes — 2026-11-03 (second pass)
 
-- **Paymob callback state handling:** `pending=true` is now a non-terminal event and no longer marks a payment failed. A final unsuccessful callback can fail only an attempt that remains pending. Regression unit tests cover pending, success, failure, voided/errored and ambiguous states.
 - **Doctor appointment audit:** doctor-triggered status transitions now persist an audit event in the same MongoDB transaction as the conditional appointment update.
 - **Registration UX:** browser-side minimum password length now matches the API's 12-character policy.
 - **Password-change UX:** after the server increments `tokenVersion`, the client clears local state without making a second logout request with the now-invalid token.

@@ -12,7 +12,6 @@
 - MongoDB unique indexes and conditional slot reservation.
 - Clinical record reads are scoped by patient ID or doctor profile ID in the inspected routes.
 - Notification reads/updates are scoped to the authenticated user.
-- Paymob callback code validates HMAC-SHA512 and matches order, integration, currency and amount before transactionally updating payment/invoice state.
 - Payment card details are delegated to hosted checkout; Carepoint does not collect card numbers.
 
 ## Risk register
@@ -24,7 +23,6 @@
 | Browser token in sessionStorage | High | Evaluate HTTP-only secure same-site cookie architecture and CSRF defenses. |
 | No password reset/email verification/MFA evidenced | High | Add recovery and verification; MFA for privileged users. |
 | Clinical file storage/download authorization incomplete | High | Replace arbitrary URL approach with private managed storage and signed access. |
-| Paymob live flow not sandbox-verified here | High | Verify callbacks using merchant test account and public HTTPS endpoint. |
 | Timezone/DST support incomplete | High | Store clinic IANA timezone and test DST boundaries. |
 | Audit coverage incomplete | Medium | Centralize audit events and redact metadata. |
 | Login brute-force defenses limited to general rate limits | Medium | Dedicated login/registration rate limits and generic disabled-account response exist; add progressive delay/lockout and monitoring. |
@@ -42,14 +40,10 @@
 7. Return generic server errors in production and retain request IDs for support correlation.
 8. Do not describe the project as HIPAA-certified or otherwise compliant without an independent assessment and applicable legal review.
 
-## Paymob review
-The inspected implementation includes a provider adapter, HMAC verification and transactional invoice/payment updates. This is promising code-level protection, not proof of a live integration. Required test cases include invalid HMAC, changed amount, wrong integration, wrong currency, wrong provider order, duplicate callback, concurrent callback, declined/pending/refunded/voided statuses and callback replay. Merchant credentials and a reachable HTTPS webhook were not supplied; production verification remains **unverified**.
-
 ## Release gates
 - Tenant decision and isolation tests.
 - Complete auth lifecycle and authorization matrix.
 - Dependency scanning and lockfile-based reproducible builds.
-- Paymob sandbox acceptance evidence.
 - Private file storage and access tests.
 - Backup restoration, monitoring, TLS, secret rotation and privacy/retention review.
 
@@ -68,7 +62,6 @@ These controls reduce specific risks but do not replace a full authorization mat
 
 ## Continuation update — 2026-11-03
 
-- Pending Paymob callbacks no longer transition a pending payment attempt to `failed`. A later final success callback can still settle the invoice through the existing transaction path.
 - Final unsuccessful callbacks transition only a currently pending attempt to `failed`. Ambiguous state flags are rejected. Refund reconciliation remains unsupported and must be treated as a release blocker for real-money operation.
 - Doctor status updates for appointments now write the transition audit record in the same MongoDB transaction as the conditional state update.
 - Patient registration UI now matches the API's 12-character password minimum. Password-change UI avoids calling the logout endpoint after the password change has already invalidated the presented token.

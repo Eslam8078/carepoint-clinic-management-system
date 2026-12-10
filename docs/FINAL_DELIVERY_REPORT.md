@@ -18,7 +18,6 @@ Date: 2026-12-01. Every number below comes from a command run in the build sandb
 
 | Area | Status | Evidence |
 |---|---|---|
-| Server build error (paymob.provider.ts TS2345) | Completed and verified | build exit 0 |
 | Mongo index-name collision on PaymentAttempt | Completed and verified | tests create indexes |
 | `PATCH /auth/me/password` always 404 | Completed and verified | auth.int.test.ts |
 | Multi-tenant model (Clinic, ClinicBranch, ClinicMembership) | Completed and verified | tenant-isolation.int.test.ts (24 tests) |
@@ -26,8 +25,6 @@ Date: 2026-12-01. Every number below comes from a command run in the build sandb
 | Appointment concurrency, cross-clinic double booking, cancellation window | Completed and verified | scheduling.int.test.ts |
 | Clinic timezone, Cairo DST-aware slots | Completed and verified | timezone.test.ts, scheduling tests |
 | Auth lifecycle: 15 min access token, rotating httpOnly refresh cookie, reuse detection, logout, CSRF header, password reset | Completed and verified | auth.int.test.ts (13 tests) |
-| Paymob HMAC, forged/replayed/duplicate webhooks, idempotency | Completed and verified (against local test HMAC) | workflow-payments.int.test.ts |
-| Paymob against the real sandbox | Blocked by external dependency | no sandbox credentials available |
 | Single-clinic to multi-tenant migration (backup, migrate, validate, rollback) | Completed and verified on test data | migration.int.test.ts (4 tests); not run on any production data |
 | Frontend: in-memory token, refresh on 401, clinic picker, role from membership | Completed and verified | client app.test.tsx |
 | Frontend Arabic/English and RTL | Completed and verified | every `tr()` string has an Arabic entry (i18n.test.ts), RTL switch tested. Only the Arabic wording itself has not been reviewed by a native speaker |

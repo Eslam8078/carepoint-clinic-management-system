@@ -13,8 +13,6 @@ The API is mounted under `/api/v1`. This inventory is based on router mounts and
 | `/schedules` | Doctor schedule and slot generation | Authenticated doctor/admin as defined by route |
 | `/notifications` | User notification listing/read state | Authenticated; user-scoped |
 | `/clinical` | Medical records, prescriptions, lab orders, invoices, reviews and audit workflows | Patient/doctor/admin by operation |
-| `/payments` | Checkout creation and payment status | Authenticated; invoice ownership checked |
-| `/webhooks` | Paymob callback processing | Provider HMAC verification |
 | `/admin/manage` | Administrative patient/doctor/specialty/appointment management | Admin |
 | `/admin` | Reporting endpoints | Admin |
 

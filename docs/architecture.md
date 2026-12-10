@@ -7,7 +7,6 @@ Carepoint is a modular monolith. The API is organized by business capability so 
 - `client`: React + TypeScript single-page application.
 - `server`: Express + TypeScript API.
 - `MongoDB`: application persistence. A replica set is required for transactional workflows.
-- `Paymob`: hosted checkout integration. Card data is handled by the payment provider, not by Carepoint.
 
 ## Server boundaries
 
@@ -19,7 +18,6 @@ Carepoint is a modular monolith. The API is organized by business capability so 
 
 ## Payment boundary
 
-The billing module owns invoice balances. The payments module owns payment attempts and provider callbacks. A provider adapter creates hosted checkout sessions and verifies provider signatures. The browser redirect is informational only; only a verified server callback can confirm a payment. Invoice balance changes and payment-attempt state changes are committed in a MongoDB transaction.
 
 ## Extension rules
 

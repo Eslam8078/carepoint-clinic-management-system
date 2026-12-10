@@ -143,3 +143,61 @@ describe('slot generation uses the clinic timezone (DST-aware)', () => {
     expect(await TimeSlot.countDocuments({ clinicId: C.clinic._id })).toBe(4); // idempotent
   });
 });
+
+describe('rescheduling a confirmed appointment', () => {
+  beforeAll(async () => { await resetDb(); A = await createClinicFixture('R'); });
+
+  it('moves the visit to the new slot and frees the old one', async () => {
+    const original = await freeSlot(A, 120);
+    const target = await freeSlot(A, 144);
+    const booked = await request(app).post('/api/v1/appointments').set(as(A.patientToken, A.clinic._id)).send({ timeSlotId: String(original._id) });
+    expect(booked.status).toBe(201);
+
+    const moved = await request(app).patch(`/api/v1/appointments/${booked.body.data._id}/reschedule`)
+      .set(as(A.patientToken, A.clinic._id)).send({ timeSlotId: String(target._id) });
+    expect(moved.status).toBe(200);
+    expect(String(moved.body.data.timeSlotId)).toBe(String(target._id));
+    expect(new Date(moved.body.data.startAt).toISOString()).toBe(target.startAt.toISOString());
+
+    const { TimeSlot } = await import('../modules/appointments/slot.model.js');
+    const oldSlot = await TimeSlot.findById(original._id).lean();
+    const newSlot = await TimeSlot.findById(target._id).lean();
+    expect(oldSlot).toMatchObject({ status: 'available' });
+    expect(oldSlot!.appointmentId).toBeUndefined();
+    expect(newSlot).toMatchObject({ status: 'booked' });
+    expect(String(newSlot!.appointmentId)).toBe(String(booked.body.data._id));
+
+    const other = await extraPatient(A, 90);
+    const rebooked = await request(app).post('/api/v1/appointments').set(as(other, A.clinic._id)).send({ timeSlotId: String(original._id) });
+    expect(rebooked.status).toBe(201);
+  });
+
+  it('refuses a slot another patient just took and leaves the appointment where it was', async () => {
+    const mine = await freeSlot(A, 168);
+    const contested = await freeSlot(A, 192);
+    const booked = await request(app).post('/api/v1/appointments').set(as(A.patientToken, A.clinic._id)).send({ timeSlotId: String(mine._id) });
+    expect(booked.status).toBe(201);
+    const other = await extraPatient(A, 91);
+    expect((await request(app).post('/api/v1/appointments').set(as(other, A.clinic._id)).send({ timeSlotId: String(contested._id) })).status).toBe(201);
+
+    const res = await request(app).patch(`/api/v1/appointments/${booked.body.data._id}/reschedule`)
+      .set(as(A.patientToken, A.clinic._id)).send({ timeSlotId: String(contested._id) });
+    expect(res.status).toBe(409);
+
+    const { Appointment } = await import('../modules/appointments/appointment.model.js');
+    const { TimeSlot } = await import('../modules/appointments/slot.model.js');
+    const still = await Appointment.findById(booked.body.data._id).lean();
+    expect(String(still!.timeSlotId)).toBe(String(mine._id));
+    expect((await TimeSlot.findById(mine._id).lean())!.status).toBe('booked');
+  });
+
+  it('cannot reschedule somebody else\'s appointment', async () => {
+    const slot = await freeSlot(A, 216);
+    const target = await freeSlot(A, 240);
+    const booked = await request(app).post('/api/v1/appointments').set(as(A.patientToken, A.clinic._id)).send({ timeSlotId: String(slot._id) });
+    const other = await extraPatient(A, 92);
+    const res = await request(app).patch(`/api/v1/appointments/${booked.body.data._id}/reschedule`)
+      .set(as(other, A.clinic._id)).send({ timeSlotId: String(target._id) });
+    expect(res.status).toBe(404);
+  });
+});

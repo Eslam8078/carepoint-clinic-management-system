@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { startTestDb, stopTestDb, resetDb, loadApp, as, signPaymob, TEST_PASSWORD, createClinicFixture } from './harness.js';
+import { startTestDb, stopTestDb, resetDb, loadApp, as, TEST_PASSWORD, createClinicFixture } from './harness.js';
 
 let app: any;
 beforeAll(async () => { await startTestDb(); app = await loadApp(); await resetDb(); });
@@ -113,84 +113,5 @@ describe('Scenario A: full clinic journey through the HTTP API', () => {
     const final = await pay(100);
     expect(final.body.data).toMatchObject({ paidAmount: 500, status: 'paid' });
     expect((await pay(1)).status).toBe(409); // fully paid
-  });
-});
-
-describe('Paymob webhook security and idempotency', () => {
-  let f: any; let invoice: any; let attempt: any;
-  const tx = (over: Record<string, any> = {}) => ({ id: 555001, pending: false, amount_cents: 30000, success: true, integration_id: 12345, order: { id: 9001 }, currency: 'EGP', error_occured: false, is_voided: false, is_refunded: false, created_at: '2026-12-01T10:00:00.000000', has_parent_transaction: false, is_3d_secure: true, is_auth: false, is_capture: false, is_standalone_payment: true, owner: 77, source_data: { pan: '2346', sub_type: 'MasterCard', type: 'card' }, ...over });
-  const post = (t: any, hmac = signPaymob(t)) => request(app).post(`/api/v1/webhooks/paymob?hmac=${hmac}`).send({ type: 'TRANSACTION', obj: t });
-
-  beforeAll(async () => {
-    await resetDb();
-    f = await createClinicFixture('P');
-    const { Invoice } = await import('../modules/clinical/clinical.models.js');
-    const { PaymentAttempt } = await import('../modules/payments/payment.model.js');
-    const { Appointment } = await import('../modules/appointments/appointment.model.js');
-    const { TimeSlot } = await import('../modules/appointments/slot.model.js');
-    const startAt = new Date(Date.now() - 7200_000);
-    const slot = await TimeSlot.create({ clinicId: f.clinic._id, doctorId: f.doctor._id, startAt, endAt: new Date(startAt.getTime() + 1800_000), status: 'booked' });
-    const appt = await Appointment.create({ clinicId: f.clinic._id, patientId: f.patient._id, doctorId: f.doctor._id, timeSlotId: slot._id, startAt, endAt: new Date(startAt.getTime() + 1800_000), status: 'completed' });
-    invoice = await Invoice.create({ clinicId: f.clinic._id, patientId: f.patient._id, appointmentId: appt._id, invoiceNumber: 'CP-PAY-1', items: [{ description: 'Visit', quantity: 1, unitPrice: 300 }], subtotal: 300, total: 300 });
-    attempt = await PaymentAttempt.create({ clinicId: f.clinic._id, invoiceId: invoice._id, patientId: f.patient._id, provider: 'paymob', amount: 300, merchantReference: 'CP-REF-P', providerOrderId: '9001' });
-  });
-  const state = async () => {
-    const { Invoice } = await import('../modules/clinical/clinical.models.js');
-    const { PaymentAttempt } = await import('../modules/payments/payment.model.js');
-    return { inv: await Invoice.findById(invoice._id).lean(), att: await PaymentAttempt.findById(attempt._id).lean() };
-  };
-
-  it('rejects a forged signature, a tampered amount and a missing signature; nothing changes', async () => {
-    expect((await post(tx(), 'a'.repeat(128))).status).toBe(401);
-    const signed = tx(); const sig = signPaymob(signed);
-    expect((await post({ ...signed, amount_cents: 100 }, sig)).status).toBe(401);
-    expect((await request(app).post('/api/v1/webhooks/paymob').send({ obj: tx() })).status).toBe(401);
-    const { inv, att } = await state();
-    expect(inv!.paidAmount).toBe(0); expect(att!.status).toBe('pending');
-  });
-  it('rejects a correctly signed callback whose amount, currency or integration do not match the server-side attempt', async () => {
-    expect((await post(tx({ amount_cents: 100 }))).status).toBe(400);
-    expect((await post(tx({ currency: 'USD' }))).status).toBe(400);
-    expect((await post(tx({ integration_id: 999 }))).status).toBe(400);
-    expect((await post(tx({ order: { id: 424242 } }))).status).toBe(404);
-    expect((await state()).inv!.paidAmount).toBe(0);
-  });
-  it('pending callback does not settle; failed callback marks failed without paying', async () => {
-    expect((await post(tx({ pending: true, success: false }))).status).toBe(200);
-    expect((await state()).att!.status).toBe('pending');
-  });
-  it('a valid successful callback pays the invoice once; replays and duplicates are harmless', async () => {
-    const ok = await post(tx());
-    expect(ok.status).toBe(200);
-    let s = await state();
-    expect(s.inv).toMatchObject({ paidAmount: 300, status: 'paid' });
-    expect(s.att).toMatchObject({ status: 'paid', providerTransactionId: '555001' });
-    const replays = await Promise.all([post(tx()), post(tx()), post(tx())]);
-    for (const r of replays) expect(r.status).toBe(200);
-    s = await state();
-    expect(s.inv!.paidAmount).toBe(300);
-    expect(s.inv!.payments).toHaveLength(1);
-  });
-  it('a different transaction id for an already-settled attempt is refused', async () => {
-    const r = await post(tx({ id: 777777 }));
-    expect(r.status).toBe(409);
-    expect((await state()).inv!.paidAmount).toBe(300);
-  });
-  it('concurrent duplicate callbacks on a fresh attempt settle exactly once', async () => {
-    const { Invoice } = await import('../modules/clinical/clinical.models.js');
-    const { PaymentAttempt } = await import('../modules/payments/payment.model.js');
-    const { Appointment } = await import('../modules/appointments/appointment.model.js');
-    const { TimeSlot } = await import('../modules/appointments/slot.model.js');
-    const startAt = new Date(Date.now() - 10800_000);
-    const slot = await TimeSlot.create({ clinicId: f.clinic._id, doctorId: f.doctor._id, startAt, endAt: new Date(startAt.getTime() + 1800_000), status: 'booked' });
-    const appt = await Appointment.create({ clinicId: f.clinic._id, patientId: f.patient._id, doctorId: f.doctor._id, timeSlotId: slot._id, startAt, endAt: new Date(startAt.getTime() + 1800_000), status: 'completed' });
-    const inv2 = await Invoice.create({ clinicId: f.clinic._id, patientId: f.patient._id, appointmentId: appt._id, invoiceNumber: 'CP-PAY-2', items: [{ description: 'Visit', quantity: 1, unitPrice: 300 }], subtotal: 300, total: 300 });
-    await PaymentAttempt.create({ clinicId: f.clinic._id, invoiceId: inv2._id, patientId: f.patient._id, provider: 'paymob', amount: 300, merchantReference: 'CP-REF-P2', providerOrderId: '9002' });
-    const t = tx({ id: 555002, order: { id: 9002 } });
-    const rs = await Promise.all([1, 2, 3, 4, 5].map(() => post(t)));
-    for (const r of rs) expect([200, 409]).toContain(r.status);
-    const after = await Invoice.findById(inv2._id).lean();
-    expect(after!.paidAmount).toBe(300);
-    expect(after!.payments).toHaveLength(1);
   });
 });

@@ -20,7 +20,7 @@ Carepoint is a web-based clinic management application with role-specific experi
 - Appointment booking, cancellation and rescheduling.
 - Doctor schedules and slot generation.
 - Medical records, prescriptions and lab orders.
-- Invoices and Paymob hosted-checkout adapter.
+- Invoices with balances and manual payment recording.
 - Notifications, reviews/audit model foundations and admin reporting.
 - Docker and CI configuration.
 

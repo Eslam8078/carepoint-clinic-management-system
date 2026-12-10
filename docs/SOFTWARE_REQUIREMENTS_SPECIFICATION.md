@@ -22,7 +22,7 @@ This document describes the repository's intended and observed scope for Carepoi
 | FR-07 | Doctor appointment workflow | Implemented controlled status transitions |
 | FR-08 | Medical record creation and viewing | Implemented routes; access tests incomplete |
 | FR-09 | Prescriptions and lab requests/results | Implemented core models/routes |
-| FR-10 | Invoice and payment workflows | Implemented core invoice and Paymob adapter; provider verification pending |
+| FR-10 | Invoice and payment workflows | Implemented: invoices, balances and manual payment recording by clinic staff |
 | FR-11 | In-app notifications | Implemented service/routes |
 | FR-12 | Reviews and moderation | Schema exists; full workflow verification required |
 | FR-13 | Admin reporting and audit views | Implemented foundations; audit coverage partial |
@@ -49,6 +49,5 @@ This document describes the repository's intended and observed scope for Carepoi
 
 ## 6. Constraints and assumptions
 - MongoDB replica-set capability is required for multi-document transactions.
-- Paymob merchant credentials and reachable HTTPS callbacks are external prerequisites.
 - Current schedule logic is UTC-based.
 - Current deployment model is single-clinic.

@@ -16,7 +16,6 @@ This document summarizes the collections visible in the supplied source. Field d
 | Prescription | patientId, doctorId, medicalRecordId, items, status | Medication instructions |
 | LabOrder | patientId, doctorId, medicalRecordId, tests, status, resultSummary, resultFileUrl | File handling needs hardening |
 | Invoice | patientId, appointmentId, invoiceNumber, items, subtotal, discount, total, paidAmount, status, payments | Unique appointment invoice |
-| PaymentAttempt | invoice/patient/provider order/transaction/status/amount/currency | Paymob attempt lifecycle |
 | Notification | recipient and notification content/read state | User-scoped access |
 | DoctorReview | patientId, doctorId, appointmentId, rating, comment, moderation status | Unique appointment review |
 | AuditLog | actorId, action, resource, resourceId, patientId, details, ipAddress | Coverage and immutability need review |

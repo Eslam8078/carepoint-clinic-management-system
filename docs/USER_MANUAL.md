@@ -9,7 +9,7 @@ This manual describes the intended role workflows visible in the current applica
 4. Select a future slot and submit a booking.
 5. Review upcoming and past appointments; cancel or reschedule only when the appointment is eligible.
 6. Open the clinical workspace to view records, prescriptions and laboratory information associated with your account.
-7. Review invoices and payment status. If Paymob is configured, begin checkout from an eligible invoice. A browser redirect alone does not confirm payment.
+7. Review invoices and payment status. Clinic staff record each payment at the desk and the balance updates immediately.
 8. Review notifications and sign out when finished.
 
 ## Doctor

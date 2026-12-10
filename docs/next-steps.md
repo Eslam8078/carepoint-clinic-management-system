@@ -44,7 +44,6 @@
 
 ## Latest continuation changes
 
-- Paymob webhook processing distinguishes pending provider events from final unsuccessful events. Pending events no longer close a checkout attempt as failed. Added regression tests for pending, succeeded, failed, voided/errored and ambiguous states.
 - Doctor appointment status transitions are written to the audit log atomically with the appointment state transition.
 - Patient registration UI now enforces the backend's 12-character password minimum.
 - Password-change flow now clears local session state without attempting a second server logout using an already-revoked token.
@@ -71,7 +70,7 @@ Still required before production: managed file uploads and access-controlled res
 - Patient invoice cards now show successful payment history by amount, payment method, date and optional reference.
 - Patient registration/profile and admin doctor account creation share phone input validation without hard-coding one country's dialing prefix.
 
-Verification in this continuation: TypeScript/TSX syntax transpilation and targeted pure-helper smoke checks passed. npm install timed out; full type-check/build/Vitest, MongoDB replica-set concurrency tests and Paymob sandbox checks were not executed.
+Verification in this continuation: TypeScript/TSX syntax transpilation and targeted pure-helper smoke checks passed. npm install timed out; full type-check/build/Vitest, MongoDB replica-set concurrency tests and the payment acceptance checks were not executed.
 
 - Added a frontend Vitest script and CSV serialization tests; CI now runs the client tests after the build. The tests still need execution in dependency-enabled CI.
 

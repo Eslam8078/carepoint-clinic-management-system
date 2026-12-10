@@ -94,12 +94,10 @@ describe('Clinic A cannot read Clinic B data (lists and direct ids)', () => {
     expect(report.body.data.completedAppointments).toBe(1);
     expect(report.body.data.invoicedTotal).toBe(300);
   });
-  it('Clinic A patient sees only own notifications and payments', async () => {
+  it('Clinic A patient sees only own notifications', async () => {
     const h = as(A.patientToken, A.clinic._id);
     const n = await request(app).get('/api/v1/notifications').set(h);
     expect(n.body.data.notifications.map((x: any) => String(x._id))).toEqual([String(dA.notification._id)]);
-    const p = await request(app).get('/api/v1/payments/mine').set(h);
-    expect(ids(p)).toEqual([String(dA.payment._id)]);
   });
   it('doctor directory, availability and schedules are clinic-scoped', async () => {
     const h = as(A.patientToken, A.clinic._id);
@@ -158,10 +156,6 @@ describe('Clinic A cannot modify Clinic B data', () => {
     expect((await TimeSlot.findById(free._id))!.status).toBe('available');
     const cancel = await request(app).patch(`/api/v1/appointments/${dB.appointment._id}/cancel`).set(as(A.patientToken, A.clinic._id)).send({});
     expect(cancel.status).toBe(404);
-  });
-  it('cannot start payment for a Clinic B invoice', async () => {
-    const res = await request(app).post(`/api/v1/payments/invoices/${dB.invoice._id}/checkout`).set(as(A.patientToken, A.clinic._id));
-    expect([404, 503]).toContain(res.status);
   });
   it('cannot read or mark Clinic B notifications', async () => {
     const res = await request(app).patch(`/api/v1/notifications/${dB.notification._id}/read`).set(as(A.patientToken, A.clinic._id));

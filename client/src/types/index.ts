@@ -51,6 +51,15 @@ export type PublicDoctor = {
 
 export type AvailableSlot = { _id: string; startAt: string; endAt: string };
 
+export type WaitlistItem = {
+  _id: string;
+  date: string;
+  status: string;
+  createdAt: string;
+  noticeCount?: number;
+  doctorId?: { _id: string; userId?: { fullName?: string } };
+};
+
 export type SpecialtyRow = { _id: string; name: string; nameAr?: string; isActive?: boolean; description?: string; descriptionAr?: string };
 
 export type ScheduleRow = {

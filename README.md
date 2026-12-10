@@ -63,10 +63,8 @@ A full-stack graduation-project application built with React, TypeScript, Node.j
 - Doctor self-service professional profile and weekly schedule management (slot publication remains an administrator action).
 - Admin dashboard aggregates, patient listing/search, doctor creation/update/status controls, specialty management, appointment listing/status controls, appointment filtering by status/date/search, and CSV exports for currently loaded records.
 - Database-backed in-app notifications for booking, cancellation, rescheduling, and visit-status events, with unread counts and individual/bulk read actions.
-- Optional Paymob Unified Checkout for patient invoices, with server-calculated balances, signed callbacks and idempotent invoice updates. Patient invoice views display successful payment history entries.
 - Workspace command search (Ctrl/Cmd+K), animated page/card transitions, persistent dark/light mode, compact density, selectable accent color, and a reduced-motion setting.
 - Input validation, rate limiting, Helmet, bounded request bodies, generic production errors, and database readiness endpoint.
-- Paymob Unified Checkout integration with provider abstraction, HMAC-SHA512 callback verification, idempotent payment processing and invoice reconciliation.
 - Architecture, schema, API, security, deployment, and verification documentation.
 
 ## Run locally
@@ -127,12 +125,6 @@ API default: `http://localhost:4000/api/v1`; frontend default: `http://localhost
 
 See `docs/api.md` for details and response conventions.
 See `docs/project-structure.md` for the folder map and conventions for adding new features.
-
-### Configure Paymob (optional)
-
-Set all six `PAYMOB_*` values in `server/.env` for local development, or in the root `.env` for Docker Compose. Use matching test-mode credentials first. `PAYMOB_NOTIFICATION_URL` must point to the publicly reachable HTTPS endpoint `https://your-api-domain/api/v1/webhooks/paymob`; `PAYMOB_REDIRECTION_URL` should point back to your frontend. If any Paymob setting is supplied, all six are required. Leave all six empty to keep online payments disabled. Never commit credentials.
-
-The patient must have a phone number on their profile before checkout. Paymob callbacks, not the browser redirect, are the authority for invoice payment status. Local callback testing requires a temporary HTTPS tunnel to the API webhook. Do not use real payment credentials or real patient data in a development environment.
 
 ## Development commands
 
