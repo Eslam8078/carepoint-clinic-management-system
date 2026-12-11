@@ -7,7 +7,6 @@ import { Notification } from '../notifications/notification.model.js';
 import { User } from '../users/user.model.js';
 import { env } from '../../config/env.js';
 import { sendMail, isMailConfigured } from '../auth/mailer.js';
-import { waitlistMail } from '../../utils/mailCopy.js';
 import { HttpError } from '../../utils/httpError.js';
 import { localDateString, localParts, zonedWallTimeToUtc } from '../../utils/timezone.js';
 
@@ -141,14 +140,15 @@ export async function notifyWaitlistOfFreedSlot(clinicId: string, slotId: string
         try {
           await sendMail({
             to: patient.email,
-            ...waitlistMail({
-              patientName: (patient.fullName ?? '').trim(),
-              doctorName,
-              clinicName,
-              date,
-              time,
-              link,
-            }),
+            subject: `A time opened up on ${date} at ${clinicName}`,
+            text: [
+              `Hello ${(patient.fullName ?? '').trim()},`.trim(),
+              '',
+              `A visit with ${doctorName} on ${date} was cancelled, so the ${time} time is free again.`,
+              `Book it here: ${link}`,
+              '',
+              'If you no longer need this day, you can remove your place from the waitlist in your portal.',
+            ].join('\n'),
           });
           emailsSent += 1;
         } catch (error) {
