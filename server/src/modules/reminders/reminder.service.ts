@@ -3,7 +3,6 @@ import { Doctor } from '../doctors/doctor.model.js';
 import { User } from '../users/user.model.js';
 import { Clinic } from '../tenancy/tenancy.models.js';
 import { isMailConfigured, sendMail } from '../auth/mailer.js';
-import { reminderMail } from '../../utils/mailCopy.js';
 
 export interface ReminderMessage { to: string; subject: string; text: string }
 /** A delivery channel. Only email exists today; another channel would implement this same interface. */
@@ -54,13 +53,8 @@ export async function runDueReminders(options: { now?: Date; windowHours?: numbe
         const when = new Intl.DateTimeFormat('en', { dateStyle: 'full', timeStyle: 'short', timeZone: clinic?.timezone ?? 'UTC' }).format(appointment.startAt);
         await provider.send({
           to: patient.email,
-          ...reminderMail({
-            patientName: patient.fullName,
-            doctorName: doctor?.userId?.fullName ?? 'your doctor',
-            clinicName: clinic?.name ?? 'the clinic',
-            when,
-            lead: pass.lead,
-          }),
+          subject: `Reminder: your visit at ${clinic?.name ?? 'the clinic'} is ${pass.lead}`,
+          text: `Hello ${patient.fullName},\n\nThis is a reminder of your appointment with ${doctor?.userId?.fullName ?? 'your doctor'} at ${clinic?.name ?? 'the clinic'}.\nWhen: ${when} (clinic time), ${pass.lead}.\n\nIf you cannot come, please cancel or reschedule from your Carepoint account so someone else can use the slot.\n`,
         });
         await Appointment.updateOne({ _id: appointment._id, [pass.flag]: { $exists: false } }, { $set: { [pass.flag]: new Date(), reminderChannel: provider.channel } });
         run[pass.key].sent++;
