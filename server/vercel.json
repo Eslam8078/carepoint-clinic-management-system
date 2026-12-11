@@ -14,10 +14,11 @@
     }
   ],
   "outputDirectory": "public",
-  "crons": [
-    {
+  "schedules": {
+    "appointment-reminders": {
+      "schedule": "*/15 * * * *",
       "path": "/api/v1/internal/reminders/run",
-      "schedule": "0 8 * * *"
+      "requestMethod": "GET"
     }
-  ]
+  }
 }
