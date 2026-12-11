@@ -25,6 +25,16 @@ const DAY_BEFORE_HOURS = 24;
 const HOUR_BEFORE_MS = 60 * 60_000;
 
 /**
+ * The word a patient should read for a visit: "today" when the visit falls on the clinic's own
+ * calendar day, otherwise "tomorrow". A booking made a few hours ahead is still a today visit,
+ * so the day-before reminder must not call it tomorrow.
+ */
+function visitDayWord(startAt: Date, timeZone: string, now: Date) {
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
+  return day.format(startAt) === day.format(now) ? 'today' : 'tomorrow';
+}
+
+/**
  * Emails a reminder for every confirmed appointment that starts within `windowHours` and has not been reminded.
  * If no email provider is configured nothing is marked as sent, so the reminders go out once email is set up.
  */
@@ -32,7 +42,7 @@ export async function runDueReminders(options: { now?: Date; windowHours?: numbe
   const now = options.now ?? new Date();
   const provider = options.provider ?? emailReminderProvider;
   const dayHours = options.windowHours ?? DAY_BEFORE_HOURS;
-  const passes: { key: 'dayBefore' | 'hourBefore'; flag: string; until: Date; lead: 'tomorrow' | 'in about an hour' }[] = [
+  const passes: { key: 'dayBefore' | 'hourBefore'; flag: string; until: Date; lead: string }[] = [
     { key: 'dayBefore', flag: 'reminderSentAt', until: new Date(now.getTime() + dayHours * 3600_000), lead: 'tomorrow' },
     { key: 'hourBefore', flag: 'hourReminderSentAt', until: new Date(now.getTime() + HOUR_BEFORE_MS), lead: 'in about an hour' },
   ];
@@ -51,10 +61,11 @@ export async function runDueReminders(options: { now?: Date; windowHours?: numbe
         ]);
         if (!patient?.email || patient.isActive === false) { run.failed++; continue; }
         const when = new Intl.DateTimeFormat('en', { dateStyle: 'full', timeStyle: 'short', timeZone: clinic?.timezone ?? 'UTC' }).format(appointment.startAt);
+        const lead = pass.key === 'dayBefore' ? visitDayWord(appointment.startAt, clinic?.timezone ?? 'UTC', now) : pass.lead;
         await provider.send({
           to: patient.email,
-          subject: `Reminder: your visit at ${clinic?.name ?? 'the clinic'} is ${pass.lead}`,
-          text: `Hello ${patient.fullName},\n\nThis is a reminder of your appointment with ${doctor?.userId?.fullName ?? 'your doctor'} at ${clinic?.name ?? 'the clinic'}.\nWhen: ${when} (clinic time), ${pass.lead}.\n\nIf you cannot come, please cancel or reschedule from your Carepoint account so someone else can use the slot.\n`,
+          subject: `Reminder: your visit at ${clinic?.name ?? 'the clinic'} is ${lead}`,
+          text: `Hello ${patient.fullName},\n\nThis is a reminder of your appointment with ${doctor?.userId?.fullName ?? 'your doctor'} at ${clinic?.name ?? 'the clinic'}.\nWhen: ${when} (clinic time), ${lead}.\n\nIf you cannot come, please cancel or reschedule from your Carepoint account so someone else can use the slot.\n`,
         });
         await Appointment.updateOne({ _id: appointment._id, [pass.flag]: { $exists: false } }, { $set: { [pass.flag]: new Date(), reminderChannel: provider.channel } });
         run[pass.key].sent++;

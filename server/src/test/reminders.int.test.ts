@@ -42,6 +42,19 @@ describe('appointment reminders: a day before and an hour before', () => {
     expect(saved!.hourReminderSentAt).toBeUndefined();
   });
 
+  it('says today, not tomorrow, when the visit is later the same clinic day', async () => {
+    const { runDueReminders } = await import('../modules/reminders/reminder.service.js');
+    // 09:50Z is 11:50 in Cairo, the same clinic day as "now" (09:00Z = 11:00 Cairo).
+    await makeAppointment(new Date(now.getTime() + 50 * 60_000));
+    const mail = collector();
+    await runDueReminders({ now, provider: mail.provider });
+
+    const dayBefore = mail.sent.find((m) => m.subject === `Reminder: your visit at ${fixture.clinic.name} is today`);
+    expect(dayBefore).toBeTruthy();
+    expect(dayBefore!.text).toContain('(clinic time), today');
+    expect(mail.sent.some((m) => m.subject.includes('tomorrow'))).toBe(false);
+  });
+
   it('sends the hour-before email when the visit is close, including for a visit booked the same hour', async () => {
     const { Appointment } = await import('../modules/appointments/appointment.model.js');
     const soon = await makeAppointment(new Date(now.getTime() + 40 * 60_000));
