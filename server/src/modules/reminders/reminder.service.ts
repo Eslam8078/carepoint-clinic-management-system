@@ -3,6 +3,7 @@ import { Doctor } from '../doctors/doctor.model.js';
 import { User } from '../users/user.model.js';
 import { Clinic } from '../tenancy/tenancy.models.js';
 import { isMailConfigured, sendMail } from '../auth/mailer.js';
+import { reminderMail } from '../../utils/mailCopy.js';
 
 export interface ReminderMessage { to: string; subject: string; text: string }
 /** A delivery channel. Only email exists today; another channel would implement this same interface. */
@@ -32,9 +33,9 @@ export async function runDueReminders(options: { now?: Date; windowHours?: numbe
   const now = options.now ?? new Date();
   const provider = options.provider ?? emailReminderProvider;
   const dayHours = options.windowHours ?? DAY_BEFORE_HOURS;
-  const passes = [
-    { key: 'dayBefore' as const, flag: 'reminderSentAt', until: new Date(now.getTime() + dayHours * 3600_000), lead: 'tomorrow' },
-    { key: 'hourBefore' as const, flag: 'hourReminderSentAt', until: new Date(now.getTime() + HOUR_BEFORE_MS), lead: 'in about an hour' },
+  const passes: { key: 'dayBefore' | 'hourBefore'; flag: string; until: Date; lead: 'tomorrow' | 'in about an hour' }[] = [
+    { key: 'dayBefore', flag: 'reminderSentAt', until: new Date(now.getTime() + dayHours * 3600_000), lead: 'tomorrow' },
+    { key: 'hourBefore', flag: 'hourReminderSentAt', until: new Date(now.getTime() + HOUR_BEFORE_MS), lead: 'in about an hour' },
   ];
   const run: ReminderRun = { due: 0, sent: 0, failed: 0, dayBefore: { due: 0, sent: 0 }, hourBefore: { due: 0, sent: 0 } };
   for (const pass of passes) {
@@ -53,8 +54,13 @@ export async function runDueReminders(options: { now?: Date; windowHours?: numbe
         const when = new Intl.DateTimeFormat('en', { dateStyle: 'full', timeStyle: 'short', timeZone: clinic?.timezone ?? 'UTC' }).format(appointment.startAt);
         await provider.send({
           to: patient.email,
-          subject: `Reminder: your visit at ${clinic?.name ?? 'the clinic'} is ${pass.lead}`,
-          text: `Hello ${patient.fullName},\n\nThis is a reminder of your appointment with ${doctor?.userId?.fullName ?? 'your doctor'} at ${clinic?.name ?? 'the clinic'}.\nWhen: ${when} (clinic time), ${pass.lead}.\n\nIf you cannot come, please cancel or reschedule from your Carepoint account so someone else can use the slot.\n`,
+          ...reminderMail({
+            patientName: patient.fullName,
+            doctorName: doctor?.userId?.fullName ?? 'your doctor',
+            clinicName: clinic?.name ?? 'the clinic',
+            when,
+            lead: pass.lead,
+          }),
         });
         await Appointment.updateOne({ _id: appointment._id, [pass.flag]: { $exists: false } }, { $set: { [pass.flag]: new Date(), reminderChannel: provider.channel } });
         run[pass.key].sent++;
