@@ -19,6 +19,7 @@ import { adminRouter } from './modules/reports/admin.routes.js';
 import { HttpError } from './utils/httpError.js';
 import { managementRouter } from './modules/management/admin-management.routes.js';
 import { scheduleRouter } from './modules/schedules/schedule.routes.js';
+import { slotTopUpRouter } from './modules/schedules/slot-topup.routes.js';
 import { notificationRouter } from './modules/notifications/notification.routes.js';
 import { clinicalRouter } from './modules/clinical/clinical.routes.js';
 import { paymentRouter, paymentWebhookRouter } from './modules/payments/payment.routes.js';
@@ -58,6 +59,7 @@ app.use('/api/v1/payments', rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, sta
 app.use('/api/v1/doctors', doctorRouter);
 app.use('/api/v1/intake', intakeRouter);
 app.use('/api/v1/internal/reminders', reminderRouter);
+app.use('/api/v1/internal/slots', slotTopUpRouter);
 app.use('/api/v1/appointments', appointmentRouter);
 app.use('/api/v1/admin', adminRouter);
 

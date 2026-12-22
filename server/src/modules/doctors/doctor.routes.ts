@@ -12,7 +12,7 @@ import { asyncHandler } from '../../utils/asyncHandler.js';
 import { HttpError } from '../../utils/httpError.js';
 import { DoctorReview, AuditLog } from '../clinical/clinical.models.js';
 import { authenticate, requireTenant, authorize, clinicIdOf } from '../../middleware/authenticate.js';
-import { zonedWallTimeToUtc } from '../../utils/timezone.js';
+import { localParts, zonedWallTimeToUtc } from '../../utils/timezone.js';
 
 export const doctorRouter = Router();
 doctorRouter.use(authenticate, requireTenant);
@@ -82,6 +82,30 @@ doctorRouter.get('/', asyncHandler(async (req, res) => {
   res.json({ data: items.map(item => ({ ...item, rating: ratingByDoctor.get(String(item._id)) ?? { averageRating: 0, reviewCount: 0 } })), meta: { page, limit, total, pages: Math.ceil(total / limit) } });
 }));
 
+/** The next calendar day (clinic timezone) this doctor actually has a free slot, with that day's slots. */
+doctorRouter.get('/:id/next-availability', asyncHandler(async (req, res) => {
+  const clinicId = clinicIdOf(req);
+  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(400, 'Invalid doctor identifier');
+  const days = Math.min(60, Math.max(1, Number(req.query.days) || 30));
+  const doctor = await Doctor.findOne({ _id: req.params.id, isAcceptingAppointments: true, userId: { $in: await clinicDoctorUserIds(clinicId) } }).select('userId').lean();
+  if (!doctor) throw new HttpError(404, 'Doctor not found or not accepting appointments');
+  const tz = req.tenant!.timezone;
+  const now = new Date();
+  const [schedules, upcoming] = await Promise.all([
+    DoctorSchedule.find({ clinicId, doctorId: req.params.id, isActive: true }).lean(),
+    TimeSlot.find({ clinicId, doctorId: req.params.id, status: 'available', startAt: { $gte: now, $lt: new Date(now.getTime() + days * 86400000) } }).sort({ startAt: 1 }).limit(120).lean(),
+  ]);
+  const first = upcoming.find((slot) => slotMatchesActiveSchedule(slot, schedules, tz));
+  if (!first) return void res.json({ data: { date: null, slots: [] } });
+  const p = localParts(first.startAt, tz);
+  const date = `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`;
+  const nextDay = new Date(Date.UTC(p.year, p.month - 1, p.day + 1));
+  const start = zonedWallTimeToUtc(p.year, p.month, p.day, 0, 0, tz) ?? zonedWallTimeToUtc(p.year, p.month, p.day, 1, 0, tz)!;
+  const end = zonedWallTimeToUtc(nextDay.getUTCFullYear(), nextDay.getUTCMonth() + 1, nextDay.getUTCDate(), 0, 0, tz) ?? zonedWallTimeToUtc(nextDay.getUTCFullYear(), nextDay.getUTCMonth() + 1, nextDay.getUTCDate(), 1, 0, tz)!;
+  const sameDay = await TimeSlot.find({ clinicId, doctorId: req.params.id, status: 'available', startAt: { $gte: new Date(Math.max(start.getTime(), Date.now())), $lt: end } }).sort({ startAt: 1 }).lean();
+  res.json({ data: { date, slots: sameDay.filter((slot) => slotMatchesActiveSchedule(slot, schedules, tz)) } });
+}));
+
 doctorRouter.get('/:id/availability', asyncHandler(async (req, res) => {
   const clinicId = clinicIdOf(req);
   if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(400, 'Invalid doctor identifier');
@@ -102,5 +126,14 @@ doctorRouter.get('/:id/availability', asyncHandler(async (req, res) => {
     TimeSlot.find({ clinicId, doctorId: req.params.id, status: 'available', startAt: { $gte: new Date(Math.max(start.getTime(), Date.now())), $lt: end } }).sort({ startAt: 1 }).lean(),
     DoctorSchedule.find({ clinicId, doctorId: req.params.id, isActive: true }).lean(),
   ]);
-  res.json({ data: slots.filter((slot) => slotMatchesActiveSchedule(slot, schedules, tz)) });
+  const open = slots.filter((slot) => slotMatchesActiveSchedule(slot, schedules, tz));
+  if (!open.length) {
+    // Read-only alarm, never a repair: the daily top-up keeps every bookable calendar a month ahead, so an
+    // empty day on a calendar that is also running dry means the top-up stopped. Log it and let the booking
+    // page's empty state carry the patient; nothing here writes.
+    const furthest = await TimeSlot.findOne({ clinicId, doctorId: req.params.id, status: 'available', startAt: { $gte: new Date() } }).sort({ startAt: -1 }).select('startAt').lean();
+    const horizonDays = furthest ? (furthest.startAt.getTime() - Date.now()) / 86400000 : 0;
+    if (horizonDays < 7) console.warn('[availability] doctor calendar is running dry', { clinicId: String(clinicId), doctorId: req.params.id, date, horizonDays: Math.round(horizonDays) });
+  }
+  res.json({ data: open });
 }));

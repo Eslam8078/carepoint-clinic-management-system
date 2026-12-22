@@ -31,7 +31,7 @@ export default function RolePortalPage({ user, onLogout, onUserUpdate }: { user:
   const refresh = () => {
     setLoading(true); setError(''); setAppointmentPage(1);
     const request = user.role === 'patient'
-      ? Promise.all([api<PortalAppointment[]>(`/appointments/my?page=1&limit=${appointmentPageSize}`), api<PublicDoctor[]>('/doctors?page=1&limit=50')]).then(([items, list])=>{setAppointments(items);setDoctors(list);setHasMoreAppointments(items.length === appointmentPageSize);})
+      ? Promise.all([api<PortalAppointment[]>(`/appointments/my?page=1&limit=${appointmentPageSize}`), api<PublicDoctor[]>('/doctors?page=1&limit=50')]).then(([items, list])=>{setAppointments(items);setDoctors(list);setHasMoreAppointments(items.length === appointmentPageSize);void primeAvailability(list);})
       : api<PortalAppointment[]>(`/appointments/doctor/my?page=1&limit=${appointmentPageSize}`).then(items=>{setAppointments(items);setHasMoreAppointments(items.length === appointmentPageSize);});
     request.catch(e=>setError(e instanceof Error ? e.message : tr('Unable to load your workspace'))).finally(()=>setLoading(false));
   };
@@ -56,6 +56,26 @@ export default function RolePortalPage({ user, onLogout, onUserUpdate }: { user:
     setBusy(`slots-${doctorId}`); setError('');
     try { const result = await api<AvailableSlot[]>(`/doctors/${doctorId}/availability?date=${date}`); setSlots(prev=>({...prev,[doctorId]:result})); setDates(prev=>({...prev,[doctorId]:date})); }
     catch(e){setError(e instanceof Error ? e.message : tr('Unable to load availability'));} finally {setBusy('');}
+  }
+  /** The booking page opens on real times: each doctor's card loads the next day they actually have open slots. */
+  async function primeAvailability(list: PublicDoctor[]) {
+    if (user.role !== 'patient') return;
+    await Promise.all(list.map(async doctor => {
+      try {
+        const next = await api<{ date: string | null; slots: AvailableSlot[] }>(`/doctors/${doctor._id}/next-availability?days=30`);
+        if (!next.date) { setSlots(prev=>({...prev,[doctor._id]:[]})); setDates(prev=>({...prev,[doctor._id]:''})); return; }
+        setSlots(prev=>({...prev,[doctor._id]:next.slots})); setDates(prev=>({...prev,[doctor._id]:next.date!}));
+      } catch { /* a doctor whose calendar cannot be read leaves the card on its manual date picker */ }
+    }));
+  }
+  /** Jump straight to the next day this doctor has open times, so an empty day is never a dead end. */
+  async function loadNext(doctorId: string) {
+    setBusy(`next-${doctorId}`); setError('');
+    try {
+      const next = await api<{ date: string | null; slots: AvailableSlot[] }>(`/doctors/${doctorId}/next-availability?days=30`);
+      setSlots(prev=>({...prev,[doctorId]:next.slots}));
+      if (next.date) setDates(prev=>({...prev,[doctorId]:next.date!}));
+    } catch(e){ setError(e instanceof Error ? e.message : tr('Unable to load availability')); } finally { setBusy(''); }
   }
   /** New bookings first load the doctor's intake questions; with none, the booking goes straight through. */
   async function startBooking(slotId:string, doctor:PublicDoctor) {
@@ -117,6 +137,6 @@ export default function RolePortalPage({ user, onLogout, onUserUpdate }: { user:
       {user.role==='patient' && activeKey==='health' && <PatientTimelinePanel/>}
       {(activeKey === 'records' || activeKey === 'clinical') && <ClinicalWorkspace role={user.role as 'doctor' | 'patient'} appointments={appointments}/>}
       {user.role==='patient' && intake && <IntakeQuestionsForm doctorName={intake.doctorName} questions={intake.questions} busy={!!busy} onCancel={()=>setIntake(null)} onSubmit={(answers)=>book(intake.slotId, answers)}/>}
-      {user.role==='patient' && activeKey==='book' && <section className="portal-doctors"><div className="panel-heading"><div><h2>{rescheduleFor ? tr('Choose a new appointment time') : tr('Find a doctor')}</h2><p>{rescheduleFor ? tr('Select any available slot below. Your existing booking will be moved only if the new slot can be reserved.') : tr('Choose a date to see available appointment times.')}</p>{rescheduleFor && <button className="text-link" onClick={()=>setRescheduleFor(null)}>{tr('Exit rescheduling')}</button>}</div></div><div className="doctor-card-grid">{doctors.map(doctor=>{const date=dates[doctor._id] || new Date().toISOString().slice(0,10);return <article className="panel doctor-card" key={doctor._id}><div className="doctor-card-avatar"><Stethoscope size={22}/></div><h3>{doctor.userId?.fullName || tr('Clinic doctor')}</h3><p>{(doctor.specialtyIds||[]).map(s=>trValue(s.name, s.nameAr)).filter(Boolean).join(' · ') || tr('Medical specialist')}</p>{doctor.rating && doctor.rating.reviewCount > 0 && <p className="doctor-rating">★ {doctor.rating.averageRating.toFixed(1)} · {doctor.rating.reviewCount} {tr('reviews')}</p>}{doctor.consultationFee!=null && <strong className="doctor-fee">{tr('Consultation fee:')} {doctor.consultationFee}</strong>}<label className="date-field">{tr('Appointment date')}<input type="date" min={new Date().toISOString().slice(0,10)} value={date} onChange={e=>setDates(prev=>({...prev,[doctor._id]:e.target.value}))}/></label><button className="primary-btn full-btn" disabled={busy===`slots-${doctor._id}`} onClick={()=>loadSlots(doctor._id)}>{busy===`slots-${doctor._id}`?tr('Loading…'):tr('Check availability')}</button>{slots[doctor._id] && <div className="slot-list">{slots[doctor._id].length ? slots[doctor._id].map(slot=><button className="slot-button" key={slot._id} disabled={!!busy} onClick={()=>startBooking(slot._id, doctor)}>{fmtTime(slot.startAt)} · {rescheduleFor ? tr('Reschedule') : tr('Book')}</button>) : <p className="muted">{tr('No available times for this date.')}</p>}</div>}</article>})}{!doctors.length && !loading && <div className="empty-state">{tr('No doctors are currently accepting appointments. Please check back later.')}</div>}</div></section>}
+      {user.role==='patient' && activeKey==='book' && <section className="portal-doctors"><div className="panel-heading"><div><h2>{rescheduleFor ? tr('Choose a new appointment time') : tr('Find a doctor')}</h2><p>{rescheduleFor ? tr('Select any available slot below. Your existing booking will be moved only if the new slot can be reserved.') : tr('Choose a date to see available appointment times.')}</p>{rescheduleFor && <button className="text-link" onClick={()=>setRescheduleFor(null)}>{tr('Exit rescheduling')}</button>}</div></div><div className="doctor-card-grid">{doctors.map(doctor=>{const date=dates[doctor._id] || new Date().toISOString().slice(0,10);return <article className="panel doctor-card" key={doctor._id}><div className="doctor-card-avatar"><Stethoscope size={22}/></div><h3>{doctor.userId?.fullName || tr('Clinic doctor')}</h3><p>{(doctor.specialtyIds||[]).map(s=>trValue(s.name, s.nameAr)).filter(Boolean).join(' · ') || tr('Medical specialist')}</p>{doctor.rating && doctor.rating.reviewCount > 0 && <p className="doctor-rating">★ {doctor.rating.averageRating.toFixed(1)} · {doctor.rating.reviewCount} {tr('reviews')}</p>}{doctor.consultationFee!=null && <strong className="doctor-fee">{tr('Consultation fee:')} {doctor.consultationFee}</strong>}<label className="date-field">{tr('Appointment date')}<input type="date" min={new Date().toISOString().slice(0,10)} value={date} onChange={e=>setDates(prev=>({...prev,[doctor._id]:e.target.value}))}/></label><button className="primary-btn full-btn" disabled={busy===`slots-${doctor._id}`} onClick={()=>loadSlots(doctor._id)}>{busy===`slots-${doctor._id}`?tr('Loading…'):tr('Check this date')}</button>{slots[doctor._id] && <div className="slot-list">{slots[doctor._id].length ? slots[doctor._id].map(slot=><button className="slot-button" key={slot._id} disabled={!!busy} onClick={()=>startBooking(slot._id, doctor)}>{fmtTime(slot.startAt)} · {rescheduleFor ? tr('Reschedule') : tr('Book')}</button>) : <div className="slot-empty"><p>{dates[doctor._id] ? tr('No available times for this date.') : tr('This doctor has no open times in the next month.')}</p><p className="muted">{tr('Try the next available day, pick another date, or choose a different doctor.')}</p><div className="slot-empty-actions"><button className="secondary-btn" disabled={!!busy} onClick={()=>loadNext(doctor._id)}>{busy===`next-${doctor._id}`?tr('Looking…'):tr('Show the next available day')}</button></div></div>}</div>}</article>})}{!doctors.length && !loading && <div className="empty-state">{tr('No doctors are currently accepting appointments. Please check back later.')}</div>}</div></section>}
     </main></div>;
 }

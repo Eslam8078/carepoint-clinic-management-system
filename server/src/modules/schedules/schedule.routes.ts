@@ -9,7 +9,8 @@ import { ClinicMembership } from '../tenancy/tenancy.models.js';
 import { DoctorSchedule } from './schedule.model.js';
 import { TimeSlot } from '../appointments/slot.model.js';
 import { isValidSlotGenerationRange, parseUtcDateOnly } from './schedule-date.js';
-import { localParts, zonedWallTimeToUtc } from '../../utils/timezone.js';
+import { localParts } from '../../utils/timezone.js';
+import { generateSlotsForDoctor } from './slot-generation.service.js';
 
 export const scheduleRouter = Router();
 scheduleRouter.use(authenticate, requireTenant);
@@ -70,38 +71,8 @@ scheduleRouter.post('/doctors/:doctorId/generate-slots', authorize('admin'), asy
   const clinicId = clinicIdOf(req);
   const tz = req.tenant!.timezone;
   const doctor = await clinicDoctor(req, req.params.doctorId);
-  const schedules = await DoctorSchedule.find({ clinicId, doctorId: doctor._id, isActive: true }).lean();
-  const operations: any[] = [];
-  const now = new Date();
-  for (let day = new Date(from); day <= to; day = new Date(day.getTime() + 86400000)) {
-    const y = day.getUTCFullYear(); const mo = day.getUTCMonth() + 1; const d = day.getUTCDate();
-    const weekday = day.getUTCDay(); // calendar weekday of this local date
-    for (const schedule of schedules.filter(s => s.dayOfWeek === weekday)) {
-      const [sh, sm] = schedule.startTime.split(':').map(Number); const [eh, em] = schedule.endTime.split(':').map(Number);
-      const startUtc = zonedWallTimeToUtc(y, mo, d, sh, sm, tz);
-      const endUtc = zonedWallTimeToUtc(y, mo, d, eh, em, tz);
-      if (!startUtc || !endUtc) continue; // wall time falls in a DST gap: skip rather than invent a time
-      const step = schedule.slotDurationMinutes * 60000;
-      for (let cursor = startUtc.getTime(); cursor + step <= endUtc.getTime(); cursor += step) {
-        const slotStart = new Date(cursor); const slotEnd = new Date(cursor + step);
-        const p = localParts(slotStart, tz);
-        if (p.year !== y || p.month !== mo || p.day !== d) continue;
-        if (slotStart > now) operations.push({ updateOne: { filter: { clinicId, doctorId: doctor._id, startAt: slotStart }, update: { $setOnInsert: { clinicId, doctorId: doctor._id, startAt: slotStart, endAt: slotEnd, status: 'available' } }, upsert: true } });
-      }
-    }
-  }
-  let conflicts = 0;
-  if (operations.length) {
-    try { await TimeSlot.bulkWrite(operations, { ordered: false }); }
-    catch (error: any) {
-      // Duplicate key = the doctor already has a slot at that instant (possibly in another clinic): never overwrite it.
-      const writeErrors = error?.writeErrors ?? error?.result?.getWriteErrors?.() ?? [];
-      if (error?.code !== 11000 && !writeErrors.length) throw error;
-      conflicts = writeErrors.length || 1;
-      if (writeErrors.some((e: any) => (e.code ?? e.err?.code) !== 11000)) throw error;
-    }
-  }
-  res.json({ data: { generatedCandidates: operations.length, skippedDuplicates: conflicts, timezone: tz, range: { from: input.from, to: input.to } } });
+  const result = await generateSlotsForDoctor({ clinicId, doctorId: doctor._id, from, to, timezone: tz });
+  res.json({ data: { generatedCandidates: result.candidates, skippedDuplicates: result.skippedDuplicates, timezone: tz, range: { from: input.from, to: input.to } } });
 }));
 
 /** Deleting a working block also clears the free slots it generated; booked visits are protected. */

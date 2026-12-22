@@ -19,6 +19,11 @@
       "schedule": "*/15 * * * *",
       "path": "/api/v1/internal/reminders/run",
       "requestMethod": "GET"
+    },
+    "slot-topup": {
+      "schedule": "0 1 * * *",
+      "path": "/api/v1/internal/slots/run",
+      "requestMethod": "GET"
     }
   }
 }
