@@ -21,6 +21,7 @@ export default function IntakeQuestionsForm({ doctorName, questions, busy, onSub
   onSubmit: (answers: { questionId: string; answers: string[] }[]) => void; onCancel: () => void;
 }) {
   const [picked, setPicked] = useState<Record<string, string[]>>({});
+  const [attempted, setAttempted] = useState(false);
   const answered = (q: IntakeQuestion) => (picked[q._id]?.[0] ?? '').trim().length > 0;
   const missing = questions.filter(q => q.required && !answered(q));
   const toggle = (q: IntakeQuestion, option: string) => setPicked(prev => {
@@ -30,11 +31,22 @@ export default function IntakeQuestionsForm({ doctorName, questions, busy, onSub
   });
   return <section className="panel form-panel intake-panel">
     <div className="panel-heading"><div><h2><ClipboardList size={18}/> {tr('A few quick questions')}</h2><p>{doctorName} · {tr('Your answers help the doctor prepare for your visit.')}</p></div></div>
-    <form className="intake-form" onSubmit={e => { e.preventDefault(); if (missing.length) return; onSubmit(questions.filter(answered).map(q => ({ questionId: q._id, answers: picked[q._id].map(a => a.trim()) }))); }}>
+    <form className="intake-form" onSubmit={e => {
+      e.preventDefault();
+      if (missing.length) {
+        // A dead grey button leaves the patient guessing. Say which answer is missing and take them to it.
+        setAttempted(true);
+        const target = e.currentTarget.querySelector('.intake-question.is-missing');
+        target?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+        return;
+      }
+      onSubmit(questions.filter(answered).map(q => ({ questionId: q._id, answers: picked[q._id].map(a => a.trim()) })));
+    }}>
       {questions.map((q, index) => {
         const kind = kindOf(q);
-        return <fieldset key={q._id} className="intake-question">
-          <legend><span className="intake-index">{index + 1}</span><span dir="auto">{trValue(q.text, q.textAr)}</span>{q.required && <span className="required-mark"> *</span>}</legend>
+        const unanswered = attempted && q.required && !answered(q);
+        return <fieldset key={q._id} className={`intake-question ${unanswered ? 'is-missing' : ''}`}>
+          <legend><span className="intake-index">{index + 1}</span><span dir="auto">{trValue(q.text, q.textAr)}</span>{q.required && <span className="required-mark"> *</span>}{unanswered && <span className="missing-mark">{tr('Answer needed')}</span>}</legend>
           <small>{kind === 'text' ? tr('Write your answer') : kind === 'multi' ? tr('Choose all that apply') : tr('Choose one')}</small>
           {kind === 'text'
             ? <textarea className="intake-text" rows={3} maxLength={500} value={picked[q._id]?.[0] ?? ''} onChange={e => setPicked(prev => ({ ...prev, [q._id]: [e.target.value] }))} placeholder={tr('Type your answer…')}/>
@@ -47,9 +59,9 @@ export default function IntakeQuestionsForm({ doctorName, questions, busy, onSub
       })}
       <div className="form-actions">
         <button type="button" className="secondary-btn" onClick={onCancel} disabled={busy}>{tr('Cancel')}</button>
-        <button className="primary-btn" disabled={busy || missing.length > 0}>{busy ? tr('Loading…') : tr('Confirm booking')}</button>
+        <button className="primary-btn" disabled={busy}>{busy ? tr('Loading…') : tr('Confirm booking')}</button>
       </div>
-      {missing.length > 0 && <p className="muted">{tr('Please answer the required questions (*).')}</p>}
+      {attempted && missing.length > 0 && <p className="form-error">{missing.map(q => `${questions.indexOf(q) + 1}`).join('، ')} · {tr('Answer the questions marked “Answer needed”, then confirm again.')}</p>}
     </form>
   </section>;
 }

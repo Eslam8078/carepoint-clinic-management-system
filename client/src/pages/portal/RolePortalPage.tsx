@@ -1,5 +1,5 @@
 import LanguageSwitch from '../../components/LanguageSwitch';
-import { tr, trValue, fmtTime, fmtDateTime } from '../../lib/i18n';
+import { tr, trValue, fmtTime, fmtDateTime, fmtDayLabel } from '../../lib/i18n';
 import { useEffect, useState } from 'react';
 import { Activity, Check, HeartPulse, LogOut, Stethoscope } from 'lucide-react';
 import { api } from '../../api';
@@ -19,7 +19,8 @@ export default function RolePortalPage({ user, onLogout, onUserUpdate }: { user:
   const [hasMoreAppointments, setHasMoreAppointments] = useState(false);
   const [doctors, setDoctors] = useState<PublicDoctor[]>([]);
   const [slots, setSlots] = useState<Record<string, AvailableSlot[]>>({});
-  const [dates, setDates] = useState<Record<string, string>>({});
+  const [sharedDate, setSharedDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [nextDates, setNextDates] = useState<Record<string, string | null>>({});
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -51,31 +52,31 @@ export default function RolePortalPage({ user, onLogout, onUserUpdate }: { user:
     } finally { setBusy(''); }
   }
   useEffect(()=>{refresh();}, [user.role]);
-  async function loadSlots(doctorId:string) {
-    const date = dates[doctorId] || new Date().toISOString().slice(0,10);
-    setBusy(`slots-${doctorId}`); setError('');
-    try { const result = await api<AvailableSlot[]>(`/doctors/${doctorId}/availability?date=${date}`); setSlots(prev=>({...prev,[doctorId]:result})); setDates(prev=>({...prev,[doctorId]:date})); }
-    catch(e){setError(e instanceof Error ? e.message : tr('Unable to load availability'));} finally {setBusy('');}
+  /** One date for the whole page: every card shows that day's times, so comparing doctors is one choice, not five. */
+  async function loadDate(date: string, list: PublicDoctor[]) {
+    setSharedDate(date); setBusy('shared'); setError('');
+    const entries = await Promise.all(list.map(async doctor => {
+      try { return [doctor._id, await api<AvailableSlot[]>(`/doctors/${doctor._id}/availability?date=${date}`)] as const; }
+      catch { return [doctor._id, [] as AvailableSlot[]] as const; }
+    }));
+    setSlots(prev => ({ ...prev, ...Object.fromEntries(entries) }));
+    setBusy('');
   }
-  /** The booking page opens on real times: each doctor's card loads the next day they actually have open slots. */
+  /** On open, land on the earliest day any doctor actually has times, then show that one day for everyone. */
   async function primeAvailability(list: PublicDoctor[]) {
     if (user.role !== 'patient') return;
-    await Promise.all(list.map(async doctor => {
-      try {
-        const next = await api<{ date: string | null; slots: AvailableSlot[] }>(`/doctors/${doctor._id}/next-availability?days=30`);
-        if (!next.date) { setSlots(prev=>({...prev,[doctor._id]:[]})); setDates(prev=>({...prev,[doctor._id]:''})); return; }
-        setSlots(prev=>({...prev,[doctor._id]:next.slots})); setDates(prev=>({...prev,[doctor._id]:next.date!}));
-      } catch { /* a doctor whose calendar cannot be read leaves the card on its manual date picker */ }
+    const looked = await Promise.all(list.map(async doctor => {
+      try { return { doctor, next: await api<{ date: string | null; slots: AvailableSlot[] }>(`/doctors/${doctor._id}/next-availability?days=30`) }; }
+      catch { return { doctor, next: null as { date: string | null; slots: AvailableSlot[] } | null }; }
     }));
-  }
-  /** Jump straight to the next day this doctor has open times, so an empty day is never a dead end. */
-  async function loadNext(doctorId: string) {
-    setBusy(`next-${doctorId}`); setError('');
-    try {
-      const next = await api<{ date: string | null; slots: AvailableSlot[] }>(`/doctors/${doctorId}/next-availability?days=30`);
-      setSlots(prev=>({...prev,[doctorId]:next.slots}));
-      if (next.date) setDates(prev=>({...prev,[doctorId]:next.date!}));
-    } catch(e){ setError(e instanceof Error ? e.message : tr('Unable to load availability')); } finally { setBusy(''); }
+    setNextDates(Object.fromEntries(looked.map(item => [item.doctor._id, item.next?.date ?? null])));
+    const openDates = looked.map(item => item.next?.date).filter((value): value is string => !!value).sort();
+    const chosen = openDates[0] ?? new Date().toISOString().slice(0, 10);
+    const ready = Object.fromEntries(looked.filter(item => item.next?.date === chosen).map(item => [item.doctor._id, item.next!.slots]));
+    setSlots(prev => ({ ...prev, ...ready }));
+    setSharedDate(chosen);
+    const missing = list.filter(doctor => !(doctor._id in ready));
+    if (missing.length) await loadDate(chosen, missing);
   }
   /** New bookings first load the doctor's intake questions; with none, the booking goes straight through. */
   async function startBooking(slotId:string, doctor:PublicDoctor) {
@@ -137,6 +138,6 @@ export default function RolePortalPage({ user, onLogout, onUserUpdate }: { user:
       {user.role==='patient' && activeKey==='health' && <PatientTimelinePanel/>}
       {(activeKey === 'records' || activeKey === 'clinical') && <ClinicalWorkspace role={user.role as 'doctor' | 'patient'} appointments={appointments}/>}
       {user.role==='patient' && intake && <IntakeQuestionsForm doctorName={intake.doctorName} questions={intake.questions} busy={!!busy} onCancel={()=>setIntake(null)} onSubmit={(answers)=>book(intake.slotId, answers)}/>}
-      {user.role==='patient' && activeKey==='book' && <section className="portal-doctors"><div className="panel-heading"><div><h2>{rescheduleFor ? tr('Choose a new appointment time') : tr('Find a doctor')}</h2><p>{rescheduleFor ? tr('Select any available slot below. Your existing booking will be moved only if the new slot can be reserved.') : tr('Choose a date to see available appointment times.')}</p>{rescheduleFor && <button className="text-link" onClick={()=>setRescheduleFor(null)}>{tr('Exit rescheduling')}</button>}</div></div><div className="doctor-card-grid">{doctors.map(doctor=>{const date=dates[doctor._id] || new Date().toISOString().slice(0,10);return <article className="panel doctor-card" key={doctor._id}><div className="doctor-card-avatar"><Stethoscope size={22}/></div><h3>{doctor.userId?.fullName || tr('Clinic doctor')}</h3><p>{(doctor.specialtyIds||[]).map(s=>trValue(s.name, s.nameAr)).filter(Boolean).join(' · ') || tr('Medical specialist')}</p>{doctor.rating && doctor.rating.reviewCount > 0 && <p className="doctor-rating">★ {doctor.rating.averageRating.toFixed(1)} · {doctor.rating.reviewCount} {tr('reviews')}</p>}{doctor.consultationFee!=null && <strong className="doctor-fee">{tr('Consultation fee:')} {doctor.consultationFee}</strong>}<label className="date-field">{tr('Appointment date')}<input type="date" min={new Date().toISOString().slice(0,10)} value={date} onChange={e=>setDates(prev=>({...prev,[doctor._id]:e.target.value}))}/></label><button className="primary-btn full-btn" disabled={busy===`slots-${doctor._id}`} onClick={()=>loadSlots(doctor._id)}>{busy===`slots-${doctor._id}`?tr('Loading…'):tr('Check this date')}</button>{slots[doctor._id] && <div className="slot-list">{slots[doctor._id].length ? slots[doctor._id].map(slot=><button className="slot-button" key={slot._id} disabled={!!busy} onClick={()=>startBooking(slot._id, doctor)}>{fmtTime(slot.startAt)} · {rescheduleFor ? tr('Reschedule') : tr('Book')}</button>) : <div className="slot-empty"><p>{dates[doctor._id] ? tr('No available times for this date.') : tr('This doctor has no open times in the next month.')}</p><p className="muted">{tr('Try the next available day, pick another date, or choose a different doctor.')}</p><div className="slot-empty-actions"><button className="secondary-btn" disabled={!!busy} onClick={()=>loadNext(doctor._id)}>{busy===`next-${doctor._id}`?tr('Looking…'):tr('Show the next available day')}</button></div></div>}</div>}</article>})}{!doctors.length && !loading && <div className="empty-state">{tr('No doctors are currently accepting appointments. Please check back later.')}</div>}</div></section>}
+      {user.role==='patient' && activeKey==='book' && <section className="portal-doctors"><div className="panel-heading"><div><h2>{rescheduleFor ? tr('Choose a new appointment time') : tr('Find a doctor')}</h2><p>{rescheduleFor ? tr('Select any available slot below. Your existing booking will be moved only if the new slot can be reserved.') : tr('Choose a date to see available appointment times.')}</p>{rescheduleFor && <button className="text-link" onClick={()=>setRescheduleFor(null)}>{tr('Exit rescheduling')}</button>}</div></div><div className="shared-date-bar"><label className="date-field"><span>{tr('Visit date')}</span><input type="date" min={new Date().toISOString().slice(0,10)} value={sharedDate} onChange={e=>{void loadDate(e.target.value, doctors);}}/><span className="date-hint">{fmtDayLabel(sharedDate)}</span></label><p className="muted">{tr('Choose a day and every doctor below shows that day’s times.')}</p>{busy==='shared' && <span className="muted">{tr('Loading…')}</span>}</div><div className="doctor-card-grid">{doctors.map(doctor=>{const next=nextDates[doctor._id];return <article className="panel doctor-card" key={doctor._id}><div className="doctor-card-avatar"><Stethoscope size={22}/></div><h3>{doctor.userId?.fullName || tr('Clinic doctor')}</h3><p>{(doctor.specialtyIds||[]).map(s=>trValue(s.name, s.nameAr)).filter(Boolean).join(' · ') || tr('Medical specialist')}</p>{doctor.rating && doctor.rating.reviewCount > 0 && <p className="doctor-rating">★ {doctor.rating.averageRating.toFixed(1)} · {doctor.rating.reviewCount} {tr('reviews')}</p>}{doctor.consultationFee!=null && <strong className="doctor-fee">{tr('Consultation fee:')} {doctor.consultationFee}</strong>}{slots[doctor._id] && <div className="slot-list">{slots[doctor._id].length ? slots[doctor._id].map(slot=><button className="slot-button" key={slot._id} disabled={!!busy} onClick={()=>startBooking(slot._id, doctor)}>{fmtTime(slot.startAt)} · {rescheduleFor ? tr('Reschedule') : tr('Book')}</button>) : <div className="slot-empty">{next && next !== sharedDate ? <><p>{tr('No times on this day.')}</p><button className="secondary-btn" disabled={!!busy} onClick={()=>{void loadDate(next, doctors);}}>{tr('Next available:')} {fmtDayLabel(next)}</button></> : <><p>{tr('No open times in the next month.')}</p><p className="muted">{tr('Try another date, or choose a different doctor.')}</p></>}</div>}</div>}</article>})}{!doctors.length && !loading && <div className="empty-state">{tr('No doctors are currently accepting appointments. Please check back later.')}</div>}</div></section>}
     </main></div>;
 }

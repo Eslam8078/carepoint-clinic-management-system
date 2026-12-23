@@ -31,6 +31,22 @@ async function secondPatient(f: ClinicFixture, email: string) {
   return { user, token: await tokenFor(user) };
 }
 
+/**
+ * Pins an appointment to a fixed clinic hour on the current day. The live-queue tests assert on "today", and a
+ * fixture built from `now + N hours` lands on tomorrow when the suite runs late, which made the whole file fail
+ * after about 21:00 clinic time. Booking still happens through the API at a real future slot; only the clock the
+ * queue reads is pinned, so the result is the same at 10:00 and at 23:00. Test data only, no product behaviour.
+ */
+async function pinToToday(f: ClinicFixture, appointmentId: unknown, hour: number, minute = 0) {
+  const { Appointment } = await import('../modules/appointments/appointment.model.js');
+  const { localParts, zonedWallTimeToUtc } = await import('../utils/timezone.js');
+  const p = localParts(new Date(), f.clinic.timezone);
+  const startAt = zonedWallTimeToUtc(p.year, p.month, p.day, hour, minute, f.clinic.timezone);
+  if (!startAt) throw new Error(`Could not pin the fixture to ${hour}:${minute} in ${f.clinic.timezone}`);
+  await Appointment.updateOne({ _id: appointmentId }, { $set: { startAt, endAt: new Date(startAt.getTime() + 30 * 60_000) } });
+  return startAt;
+}
+
 let question: any;
 
 describe('doctor summary and red-flag alerts', () => {
@@ -93,6 +109,9 @@ describe('live queue', () => {
     const booking = await book(A, A.patientToken, mine, { intakeAnswers: answers });
     expect(booking.status).toBe(201);
     const { Appointment } = await import('../modules/appointments/appointment.model.js');
+    // Both visits are pinned inside today's clinic hours so the queue below is measured the same way at any hour.
+    await pinToToday(A, (await Appointment.findOne({ timeSlotId: aheadSlot._id }).lean())!._id, 9, 0);
+    await pinToToday(A, (await Appointment.findOne({ timeSlotId: mine._id }).lean())!._id, 9, 30);
     const myAppointment = await Appointment.findOne({ timeSlotId: mine._id }).lean();
 
     const notYet = await request(app).get(`/api/v1/appointments/${myAppointment!._id}/queue`).set(as(A.patientToken, A.clinic._id));

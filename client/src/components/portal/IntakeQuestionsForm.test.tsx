@@ -10,11 +10,15 @@ const questions = [
 ];
 
 describe('IntakeQuestionsForm', () => {
-  it('blocks confirmation until required questions are answered, then submits the picks', async () => {
+  it('names the missing answer instead of leaving a dead button, then submits the picks', async () => {
     const onSubmit = vi.fn();
     render(<IntakeQuestionsForm doctorName="Dr. A" questions={questions} busy={false} onSubmit={onSubmit} onCancel={() => {}} />);
     const confirm = screen.getByRole('button', { name: 'Confirm booking' });
-    expect(confirm.hasAttribute('disabled')).toBe(true);
+    // The button stays pressable so a patient is told what is missing rather than facing a grey control.
+    expect(confirm.hasAttribute('disabled')).toBe(false);
+    await userEvent.click(confirm);
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.getByText('Answer needed')).toBeTruthy();
     await userEvent.click(screen.getByLabelText('Weeks'));
     await userEvent.click(screen.getByLabelText('Fever'));
     await userEvent.click(screen.getByLabelText('Cough'));

@@ -32,6 +32,21 @@ export function fmtTime(value: string | number | Date): string { return new Date
 export function fmtDate(value: string | number | Date): string { return new Date(value).toLocaleDateString(dateLocale()); }
 /** Date and time together, in the reader's language. */
 export function fmtDateTime(value: string | number | Date): string { return new Date(value).toLocaleString(dateLocale(), { dateStyle: 'short', timeStyle: 'short' }); }
+/** A calendar day written the way the reader says it: "بكرة · 23/12/2026" or "Tomorrow · 23/12/2026". Day first in both languages. */
+export function fmtDayLabel(value: string | number | Date): string {
+  const raw = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+    ? (() => { const [y, m, d] = value.split('-').map(Number); return new Date(y, m - 1, d); })()
+    : new Date(value);
+  if (Number.isNaN(raw.getTime())) return '';
+  const dayStart = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((dayStart(raw) - dayStart(new Date())) / 86400000);
+  const words = current === 'ar' ? ['النهاردة', 'بكرة', 'بعد بكرة'] : ['Today', 'Tomorrow', 'In two days'];
+  const word = diff >= 0 && diff <= 2 ? words[diff] : raw.toLocaleDateString(dateLocale(), { weekday: 'long' });
+  // A month name, never a bare number: the native date box beside this prints in the device locale, so a
+  // numeric hint could contradict it (12/24/2026 above, 24/12/2026 below). Words cannot be misread either way.
+  const pretty = raw.toLocaleDateString(current === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  return `${word} · ${pretty}`;
+}
 export function getLang(): Lang { return current; }
 export function subscribeLang(fn: () => void) { listeners.add(fn); return () => { listeners.delete(fn); }; }
 export function readLang(): Lang { try { return localStorage.getItem('carepoint_lang') === 'ar' ? 'ar' : 'en'; } catch { return 'en'; } }

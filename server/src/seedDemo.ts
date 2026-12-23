@@ -118,6 +118,18 @@ async function main() {
     }
   }
   if (operations.length) await TimeSlot.bulkWrite(operations, { ordered: false });
+
+  // Every doctor in the demo clinic gets a working demo login, so a reviewer can sign in as the doctor a
+  // booking was made with and see it arrive. Only @example.com demo accounts are touched; a real address
+  // is never reset here, and this whole script refuses to run in production.
+  const doctorMemberships = await ClinicMembership.find({ clinicId, role: 'doctor', status: 'active' }).select('userId').lean();
+  const doctorUsers = await User.find({ _id: { $in: doctorMemberships.map((m) => m.userId) }, email: /@example\.com$/ }).select('fullName email').lean();
+  if (doctorUsers.length) {
+    await User.updateMany({ _id: { $in: doctorUsers.map((u) => u._id) } }, { $set: { passwordHash, isActive: true } });
+  }
+  const skipped = doctorMemberships.length - doctorUsers.length;
+  console.info(`Demo doctor logins ready (shared DEMO_PASSWORD): ${doctorUsers.map((u) => `${u.fullName} <${u.email}>`).join(', ') || 'none'}`);
+  if (skipped > 0) console.info(`${skipped} doctor account(s) in the demo clinic are not @example.com demo accounts and were left alone.`);
   console.info(`Demo clinic "${clinic!.slug}" ready: ${specialties.size} specialties, ${doctorIds.length} doctors, 1 admin, 1 patient, ${operations.length} future slot candidates.`);
   await mongoose.disconnect();
 }

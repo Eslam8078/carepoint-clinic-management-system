@@ -37,9 +37,16 @@ describe('the reminder email text', () => {
       expect(message.text).toContain(A.clinic.name);
       expect(message.text).toContain('(clinic time)');
     }
-    expect(sent[0].subject).toContain('is tomorrow');
-    expect(sent[0].text).toContain('tomorrow');
-    expect(sent[1].subject).toContain('in about an hour');
-    expect(sent[1].text).toContain('in about an hour');
+    // A visit a few hours ahead is still today's visit, so the day-before mail must not call it tomorrow.
+    // Compute the expected word the same way a reader would: by comparing the clinic's calendar days.
+    const clinicDay = (value: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: A.clinic.timezone }).format(value);
+    const expectedWord = clinicDay(startAt) === clinicDay(new Date()) ? 'today' : 'tomorrow';
+    const dayBeforeMail = sent.find(message => /is (today|tomorrow)/.test(message.subject));
+    const hourBeforeMail = sent.find(message => /in about an hour/.test(message.subject));
+    expect(dayBeforeMail).toBeTruthy();
+    expect(hourBeforeMail).toBeTruthy();
+    expect(dayBeforeMail!.subject).toContain(`is ${expectedWord}`);
+    expect(dayBeforeMail!.text).toContain(expectedWord);
+    expect(hourBeforeMail!.text).toContain('in about an hour');
   });
 });
